@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from app.api.v1.datasets import router as datasets_router
 from app.config import Settings, get_settings
 from app.core.error_handlers import register_error_handlers
+from app.core.logging import RequestLoggingMiddleware, configure_logging
 from app.services.curation import Curator, curate
 from app.store.memory_store import MemoryStore
 from app.store.seed import build_seed_records
@@ -25,8 +26,12 @@ def create_app(settings: Settings | None = None, curator: Curator | None = None)
     app.state.curator = curator if curator is not None else curate
     register_error_handlers(app)
 
+    app.add_middleware(RequestLoggingMiddleware)
+
     app.include_router(datasets_router, prefix="/v1")
     return app
 
+
+configure_logging(get_settings().log_level)
 
 app = create_app()

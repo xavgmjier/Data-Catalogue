@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings
-from app.core.errors import AppError
+from app.core.errors import AppError, ValidationError
 from app.models.responses import ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,18 @@ def register_error_handlers(app: FastAPI) -> None:
 
 async def _handle_app_error(request: Request, exc: AppError) -> JSONResponse:
     """Answer an error the API raised on purpose."""
+    _log_app_error(exc)
     return _error_response(exc.status_code, exc.code, exc.message, exc.errors)
+
+
+def _log_app_error(exc: AppError) -> None:
+    """Log expected API failures without a stack trace; ids and codes only.
+
+    Invalid input is routine client noise, so it logs at ``info``; every other
+    known failure is worth a ``warning``.
+    """
+    level = logging.INFO if isinstance(exc, ValidationError) else logging.WARNING
+    logger.log(level, "request failed", extra={"code": exc.code, "status": exc.status_code})
 
 
 async def _handle_request_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
