@@ -5,6 +5,11 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency injection is a call in a parameter default; it is the framework's
+# intended, immutable style, so B008 does not apply to it.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"

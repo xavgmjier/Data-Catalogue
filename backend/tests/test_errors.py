@@ -2,17 +2,14 @@
 
 import logging
 from collections.abc import AsyncIterator
-from typing import Annotated
 
 import httpx
 import pytest
-from fastapi import FastAPI, Query
+from fastapi import FastAPI
 
 from app.config import Settings
 from app.core.errors import AppError, CurationError, NotFoundError, ValidationError
 from app.main import create_app
-from app.models.dataset import DatasetCreate
-from app.models.responses import DataResponse
 
 TEST_PAYLOAD = {
     "name": "Trade Confirmations",
@@ -38,25 +35,14 @@ def without_field(field: str) -> dict[str, object]:
 
 
 def make_app(settings: Settings | None = None) -> FastAPI:
-    """The real factory plus throwaway routes that raise the handled errors."""
+    """The real factory plus throwaway routes that raise the handled errors.
+
+    The body and query validation tests go through the real /v1/datasets routes;
+    the throwaway routes below cover the errors no real route raises on its own.
+    """
     if settings is None:
         settings = Settings(_env_file=None)
     app = create_app(settings)
-    max_page_size = settings.max_page_size
-    default_page_size = settings.default_page_size
-
-    @app.post("/v1/datasets", response_model=DataResponse[str])
-    async def create_dataset(dataset: DatasetCreate) -> DataResponse[str]:
-        """Throwaway route: only its validation errors matter."""
-        return DataResponse[str](data="ok")
-
-    @app.get("/v1/datasets", response_model=DataResponse[str])
-    async def list_datasets(
-        limit: Annotated[int, Query(ge=1, le=max_page_size)] = default_page_size,
-        offset: Annotated[int, Query(ge=0)] = 0,
-    ) -> DataResponse[str]:
-        """Throwaway route: only its query errors matter."""
-        return DataResponse[str](data="ok")
 
     @app.get("/v1/missing-id")
     async def missing_dataset() -> None:
@@ -127,7 +113,7 @@ INVALID_QUERY_PARAMS = [
     pytest.param({"offset": "abc"}, {"offset": OFFSET_MESSAGE}, id="offset not a number"),
     pytest.param({"offset": "-1"}, {"offset": OFFSET_MESSAGE}, id="offset below zero"),
     pytest.param(
-        {"limit": "abc", "offset": "-1"},
+        {"limit": "0", "offset": "-1"},
         {"limit": LIMIT_MESSAGE, "offset": OFFSET_MESSAGE},
         id="both invalid",
     ),

@@ -94,7 +94,7 @@ def _body_message(field: str, error: dict[str, Any]) -> str:
 
 
 def _query_message(param: str, settings: Settings) -> str:
-    """The message for one invalid query parameter."""
+    """The message for one invalid query parameter; the routes reuse it for range checks."""
     if param == "limit":
         return f"Limit must be a whole number between 1 and {settings.max_page_size}"
     if param == "offset":

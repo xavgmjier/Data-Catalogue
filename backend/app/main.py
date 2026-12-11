@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from app.api.v1.datasets import router as datasets_router
 from app.config import Settings, get_settings
 from app.core.error_handlers import register_error_handlers
 from app.services.curation import Curator, curate
@@ -23,6 +24,8 @@ def create_app(settings: Settings | None = None, curator: Curator | None = None)
     app.state.store = MemoryStore(build_seed_records())
     app.state.curator = curator if curator is not None else curate
     register_error_handlers(app)
+
+    app.include_router(datasets_router, prefix="/v1")
     return app
 
 
