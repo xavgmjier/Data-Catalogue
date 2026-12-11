@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.config import Settings, get_settings
 from app.core.error_handlers import register_error_handlers
+from app.services.curation import Curator, curate
 from app.store.memory_store import MemoryStore
 from app.store.seed import build_seed_records
 
@@ -11,14 +12,16 @@ APP_TITLE = "Data Catalogue API"
 APP_VERSION = "1.0.0"
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build an application whose settings live on ``app.state``.
+def create_app(settings: Settings | None = None, curator: Curator | None = None) -> FastAPI:
+    """Build an application whose settings, store and curator live on ``app.state``.
 
     Nothing mutable is kept at module level, so every call returns a clean app.
+    The curator defaults to the real one; tests pass fakes.
     """
     app = FastAPI(title=APP_TITLE, version=APP_VERSION)
     app.state.settings = settings if settings is not None else get_settings()
     app.state.store = MemoryStore(build_seed_records())
+    app.state.curator = curator if curator is not None else curate
     register_error_handlers(app)
     return app
 
