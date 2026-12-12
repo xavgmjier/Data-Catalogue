@@ -61,7 +61,7 @@ async def test_create_dataset_returns_the_stored_record() -> None:
         "Daily export of confirmed trades including instrument type, counterparty, "
         "notional value, and settlement date."
     )
-    records, total = list_datasets(store, q=None, tag=None, limit=50, offset=0)
+    records, total = list_datasets(store, tag=None, limit=50, offset=0)
     assert total == 4
     assert records[0].id == "4"
 
@@ -97,7 +97,7 @@ async def test_a_failing_curator_raises_curation_error_and_stores_nothing() -> N
     with pytest.raises(CurationError):
         await create_dataset(make_payload(), store, failing_curator, TIMEOUT)
 
-    assert list_datasets(store, q=None, tag=None, limit=50, offset=0)[1] == 3
+    assert list_datasets(store, tag=None, limit=50, offset=0)[1] == 3
 
 
 async def test_a_slow_curator_times_out_and_stores_nothing() -> None:
@@ -106,7 +106,7 @@ async def test_a_slow_curator_times_out_and_stores_nothing() -> None:
     with pytest.raises(CurationError):
         await create_dataset(make_payload(), store, slow_curator, timeout=0.01)
 
-    assert list_datasets(store, q=None, tag=None, limit=50, offset=0)[1] == 3
+    assert list_datasets(store, tag=None, limit=50, offset=0)[1] == 3
 
 
 async def test_a_failing_curator_is_kept_as_the_cause() -> None:
@@ -123,15 +123,8 @@ async def test_a_timeout_is_kept_as_the_cause() -> None:
     assert isinstance(exc_info.value.__cause__, TimeoutError)
 
 
-def test_list_datasets_filters_by_text() -> None:
-    records, total = list_datasets(make_store(), q="customer", tag=None, limit=50, offset=0)
-
-    assert total == 1
-    assert [record.id for record in records] == ["1"]
-
-
 def test_list_datasets_filters_by_tag_case_insensitively() -> None:
-    records, total = list_datasets(make_store(), q=None, tag="pii", limit=50, offset=0)
+    records, total = list_datasets(make_store(), tag="pii", limit=50, offset=0)
 
     assert total == 2
     assert [record.id for record in records] == ["1", "3"]
@@ -140,8 +133,8 @@ def test_list_datasets_filters_by_tag_case_insensitively() -> None:
 def test_list_datasets_pages_the_newest_first_records() -> None:
     store = make_store()
 
-    first_page, total = list_datasets(store, q=None, tag=None, limit=2, offset=0)
-    second_page, _ = list_datasets(store, q=None, tag=None, limit=2, offset=2)
+    first_page, total = list_datasets(store, tag=None, limit=2, offset=0)
+    second_page, _ = list_datasets(store, tag=None, limit=2, offset=2)
 
     assert total == 3
     assert [record.id for record in first_page] == ["1", "2"]
@@ -154,7 +147,7 @@ def test_delete_dataset_returns_the_removed_record() -> None:
     removed = delete_dataset(store, "1")
 
     assert (removed.id, removed.name) == ("1", "Customer Transactions")
-    assert list_datasets(store, q=None, tag=None, limit=50, offset=0)[1] == 2
+    assert list_datasets(store, tag=None, limit=50, offset=0)[1] == 2
 
 
 def test_delete_dataset_raises_for_an_unknown_id() -> None:

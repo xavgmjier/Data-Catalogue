@@ -17,14 +17,13 @@ router = APIRouter(prefix="/datasets")
 
 @router.get("", response_model=ListResponse[Dataset])
 async def list_datasets(
-    q: str | None = None,
     tag: str | None = None,
     limit: int | None = None,
     offset: int = 0,
     store: MemoryStore = Depends(get_store),
     settings: Settings = Depends(get_settings_dep),
 ) -> ListResponse[Dataset]:
-    """One page of datasets, newest first, filtered and paged."""
+    """One page of datasets, newest first, tag-filtered and paged."""
     page_size = settings.default_page_size if limit is None else limit
     errors: dict[str, str] = {}
     if not 1 <= page_size <= settings.max_page_size:
@@ -33,9 +32,7 @@ async def list_datasets(
         errors["offset"] = _query_message("offset", settings)
     if errors:
         raise ValidationError(errors=errors)
-    records, total = dataset_service.list_datasets(
-        store, q=q, tag=tag, limit=page_size, offset=offset
-    )
+    records, total = dataset_service.list_datasets(store, tag=tag, limit=page_size, offset=offset)
     return ListResponse(
         data=records,
         meta=Meta(pagination=Pagination(total=total, limit=page_size, offset=offset)),

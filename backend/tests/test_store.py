@@ -164,36 +164,6 @@ def test_equal_timestamps_are_ordered_by_insertion_sequence() -> None:
 
 
 @pytest.mark.parametrize(
-    ("q", "expected_ids"),
-    [
-        ("transactions", ["1"]),
-        ("FINANCE TEAM", ["1"]),
-        ("warehouse stock", ["2"]),
-        ("Employee", ["3"]),
-        ("nothing matches this", []),
-    ],
-)
-def test_q_matches_name_owner_or_description(
-    store: MemoryStore, q: str, expected_ids: list[str]
-) -> None:
-    records, total = store.list(q=q, limit=10)
-
-    assert [record.id for record in records] == expected_ids
-    assert total == len(expected_ids)
-
-
-def test_q_is_trimmed_and_an_empty_q_means_no_filter(store: MemoryStore) -> None:
-    assert store.list(q="  transactions  ", limit=10)[1] == 1
-    assert store.list(q="   ", limit=10)[1] == 3
-
-
-def test_q_does_not_search_tags_or_summary(store: MemoryStore) -> None:
-    # "PII" is only a tag, and "weekly-refreshed" only appears in a summary.
-    assert store.list(q="PII", limit=10)[1] == 0
-    assert store.list(q="weekly-refreshed", limit=10)[1] == 0
-
-
-@pytest.mark.parametrize(
     ("tag", "expected_ids"),
     [
         ("pii", ["1", "3"]),
@@ -212,14 +182,6 @@ def test_tag_matches_one_tag_exactly_and_case_insensitively(
 
     assert [record.id for record in records] == expected_ids
     assert total == len(expected_ids)
-
-
-def test_q_and_tag_combine_with_and(store: MemoryStore) -> None:
-    # The "PII" tag is on records 1 and 3; the text "transactions" only on 1.
-    records, total = store.list(q="transactions", tag="pii", limit=10)
-
-    assert [record.id for record in records] == ["1"]
-    assert total == 1
 
 
 def test_limit_and_offset_page_after_counting_the_total(store: MemoryStore) -> None:

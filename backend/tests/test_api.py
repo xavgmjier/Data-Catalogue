@@ -297,25 +297,6 @@ async def test_invalid_paging_values_give_400(
     assert body["errors"] == {field: message}
 
 
-async def test_q_searches_name_owner_and_description_case_insensitively(
-    client: httpx.AsyncClient,
-) -> None:
-    by_name = await client.get("/v1/datasets", params={"q": "CUSTOMER"})
-    by_owner = await client.get("/v1/datasets", params={"q": "team"})
-    by_description = await client.get("/v1/datasets", params={"q": "warehouse"})
-
-    assert [record["id"] for record in by_name.json()["data"]] == ["1"]
-    assert [record["id"] for record in by_owner.json()["data"]] == ["1", "2", "3"]
-    assert [record["id"] for record in by_description.json()["data"]] == ["2"]
-
-
-async def test_q_does_not_search_tags(client: httpx.AsyncClient) -> None:
-    response = await client.get("/v1/datasets", params={"q": "PII"})
-
-    assert response.json()["data"] == []
-    assert response.json()["meta"]["pagination"]["total"] == 0
-
-
 async def test_tag_matches_exactly_and_case_insensitively(client: httpx.AsyncClient) -> None:
     by_tag = await client.get("/v1/datasets", params={"tag": "pii"})
     exact = await client.get("/v1/datasets", params={"tag": "daily"})
@@ -326,22 +307,22 @@ async def test_tag_matches_exactly_and_case_insensitively(client: httpx.AsyncCli
     assert partial.json()["data"] == []
 
 
-async def test_q_and_tag_combine(client: httpx.AsyncClient) -> None:
-    response = await client.get("/v1/datasets", params={"q": "customer", "tag": "daily"})
-    both = await client.get("/v1/datasets", params={"q": "customer", "tag": "warehouse"})
+async def test_a_q_parameter_is_ignored(client: httpx.AsyncClient) -> None:
+    # Text search was removed: q is no longer part of the list contract.
+    response = await client.get("/v1/datasets", params={"q": "transactions"})
 
-    assert [record["id"] for record in response.json()["data"]] == ["1"]
-    assert both.json()["data"] == []
+    assert response.status_code == 200
+    assert response.json()["meta"]["pagination"]["total"] == 3
 
 
-async def test_empty_filters_mean_no_filter(client: httpx.AsyncClient) -> None:
-    response = await client.get("/v1/datasets", params={"q": "   ", "tag": ""})
+async def test_an_empty_tag_means_no_filter(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/datasets", params={"tag": ""})
 
     assert response.json()["meta"]["pagination"]["total"] == 3
 
 
-async def test_a_query_with_no_matches_returns_an_empty_list(client: httpx.AsyncClient) -> None:
-    response = await client.get("/v1/datasets", params={"q": "nothing-matches-this"})
+async def test_a_tag_with_no_matches_returns_an_empty_list(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/datasets", params={"tag": "missing"})
 
     assert response.status_code == 200
     assert response.json() == {

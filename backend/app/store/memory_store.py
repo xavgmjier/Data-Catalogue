@@ -60,15 +60,12 @@ class MemoryStore:
             return record.model_copy(deep=True)
 
     def list(
-        self, q: str | None = None, tag: str | None = None, limit: int = 50, offset: int = 0
+        self, tag: str | None = None, limit: int = 50, offset: int = 0
     ) -> tuple[list[Dataset], int]:
-        """Filter, sort newest first and page; returns copies and the total before paging."""
+        """Filter by tag, sort newest first and page; returns copies and the total before paging."""
         with self._lock:
-            text = _normalise(q)
             tag_filter = _normalise(tag)
-            matches = [
-                record for record in self._records.values() if _matches(record, text, tag_filter)
-            ]
+            matches = [record for record in self._records.values() if _matches(record, tag_filter)]
             matches.sort(
                 key=lambda record: (record.created_at, self._sequences[record.id]),
                 reverse=True,
@@ -92,12 +89,8 @@ def _normalise(value: str | None) -> str | None:
     return trimmed or None
 
 
-def _matches(record: Dataset, text: str | None, tag: str | None) -> bool:
-    """Whether a record passes the text and the tag filter."""
-    if text is not None:
-        fields = (record.name, record.owner, record.description)
-        if not any(text in field.lower() for field in fields):
-            return False
+def _matches(record: Dataset, tag: str | None) -> bool:
+    """Whether a record passes the tag filter."""
     if tag is not None and tag not in [existing.lower() for existing in record.tags]:
         return False
     return True

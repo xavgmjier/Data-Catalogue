@@ -30,8 +30,8 @@ async def create_dataset(
 ) -> Dataset:
     """Curate the payload within the timeout, then store the new record.
 
-    Any curation failure or timeout becomes a ``CurationError`` that keeps the
-    original exception as its cause, and nothing is stored.
+    Any curation failure or timeout becomes a ``CurationError`` that keeps
+    the original exception as its cause, and nothing is stored.
     """
     started = time.perf_counter()
     try:
@@ -61,10 +61,10 @@ async def create_dataset(
 
 
 def list_datasets(
-    store: MemoryStore, q: str | None, tag: str | None, limit: int, offset: int
+    store: MemoryStore, tag: str | None, limit: int, offset: int
 ) -> tuple[list[Dataset], int]:
-    """The datasets matching the text and tag filters, newest first, one page."""
-    return store.list(q=q, tag=tag, limit=limit, offset=offset)
+    """The datasets matching the tag filter, newest first, one page."""
+    return store.list(tag=tag, limit=limit, offset=offset)
 
 
 def delete_dataset(store: MemoryStore, id: str) -> Dataset:
