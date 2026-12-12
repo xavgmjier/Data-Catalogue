@@ -121,4 +121,51 @@ describe("App", () => {
     expect(await screen.findByText("Dataset added")).toBeInTheDocument()
     expect(screen.getByLabelText("Name")).toHaveValue("")
   })
+
+  it("deletes a dataset after confirmation", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+
+    await screen.findByText("Customer Transactions")
+    await user.click(screen.getByRole("button", { name: "Delete Customer Transactions" }))
+
+    expect(screen.getByText('Delete "Customer Transactions"?')).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Delete" }))
+
+    expect(await screen.findByText("2 datasets")).toBeInTheDocument()
+    expect(screen.queryByText("Customer Transactions")).not.toBeInTheDocument()
+    expect(await screen.findByText("Dataset Customer Transactions deleted")).toBeInTheDocument()
+  })
+
+  it("keeps the dataset when the confirmation is cancelled", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+
+    await screen.findByText("Customer Transactions")
+    await user.click(screen.getByRole("button", { name: "Delete Customer Transactions" }))
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+
+    expect(screen.getByText("Customer Transactions")).toBeInTheDocument()
+    expect(screen.getByText("3 datasets")).toBeInTheDocument()
+    expect(screen.queryByText('Delete "Customer Transactions"?')).not.toBeInTheDocument()
+  })
+
+  it("handles deleting a dataset that was already removed", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.delete("/v1/datasets/:id", () =>
+        HttpResponse.json({ code: "not_found", message: "Dataset not found" }, { status: 404 }),
+      ),
+    )
+    renderWithProviders(<App />)
+
+    await screen.findByText("Customer Transactions")
+    await user.click(screen.getByRole("button", { name: "Delete Customer Transactions" }))
+    await user.click(screen.getByRole("button", { name: "Delete" }))
+
+    expect(await screen.findByText("That dataset was already removed.")).toBeInTheDocument()
+    expect(screen.getByText("Customer Transactions")).toBeInTheDocument()
+    expect(screen.getByText("3 datasets")).toBeInTheDocument()
+  })
 })

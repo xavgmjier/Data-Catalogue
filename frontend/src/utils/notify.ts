@@ -5,7 +5,7 @@ export const notifyDatasetAdded = () => {
 }
 
 export const notifyDatasetDeleted = (name: string) => {
-  notifications.show({ message: `Dataset ${name} deleted`, color: "green" })
+  notifications.show({ message: `Dataset "${name}" deleted`, color: "green" })
 }
 
 export const notifyAlreadyRemoved = () => {

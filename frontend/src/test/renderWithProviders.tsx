@@ -10,7 +10,7 @@ export const renderWithProviders = (ui: ReactNode) => {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MantineProvider>
+      <MantineProvider env="test">
         <Notifications />
         {ui}
       </MantineProvider>
