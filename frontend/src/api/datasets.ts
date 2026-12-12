@@ -3,14 +3,9 @@ import { request } from "./http"
 
 export const listDatasets = async (params: ListParams): Promise<ListResponse> => {
   const searchParams = new URLSearchParams()
-  if (params.q) {
-    searchParams.set("q", params.q)
-  }
-
   if (params.tag) {
     searchParams.set("tag", params.tag)
   }
-
   searchParams.set("limit", String(params.limit))
   searchParams.set("offset", String(params.offset))
   const query = searchParams.toString()

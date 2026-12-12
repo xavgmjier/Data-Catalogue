@@ -1,15 +1,32 @@
-import { Alert, Button, Group, Loader, Stack, Text } from "@mantine/core"
+import { Alert, Button, Group, Loader, Pagination, Stack, Text } from "@mantine/core"
+import { useEffect } from "react"
 import { useDatasets } from "../hooks/useDatasets"
 import type { ListParams } from "../types"
+import { getTotalPages } from "../utils/pagination"
 import { DatasetRow } from "./DatasetRow"
 
 interface DatasetListProps {
   params: ListParams
+  page: number
+  onPageChange: (page: number) => void
+  onTagClick: (tag: string) => void
 }
 
-export const DatasetList = ({ params }: DatasetListProps) => {
+export const DatasetList = ({ params, page, onPageChange, onTagClick }: DatasetListProps) => {
   const datasets = useDatasets(params)
-  const filtersActive = Boolean(params.q) || Boolean(params.tag)
+  const response = datasets.data
+
+  // The page the user is on can disappear, for example when the last dataset
+  // of the last page is deleted here or removed by a poll; move back to the
+  // last page that remains.
+  useEffect(() => {
+    if (response !== undefined) {
+      const totalPages = getTotalPages(response.meta.pagination.total)
+      if (page > totalPages) {
+        onPageChange(totalPages)
+      }
+    }
+  }, [response, page, onPageChange])
 
   if (datasets.isError) {
     return (
@@ -32,7 +49,6 @@ export const DatasetList = ({ params }: DatasetListProps) => {
     )
   }
 
-  const response = datasets.data
   if (response === undefined) {
     return null
   }
@@ -40,20 +56,26 @@ export const DatasetList = ({ params }: DatasetListProps) => {
   if (response.data.length === 0) {
     return (
       <Text c="dimmed">
-        {filtersActive ? "No datasets match your filters." : "No datasets yet."}
+        {params.tag ? `No datasets with the tag "${params.tag}".` : "No datasets yet."}
       </Text>
     )
   }
 
   const total = response.meta.pagination.total
+  const totalPages = getTotalPages(total)
   return (
     <Stack gap="md" style={datasets.isPlaceholderData ? { opacity: 0.6 } : undefined}>
       <Text size="sm" c="dimmed">
         {total === 1 ? "1 dataset" : `${total} datasets`}
       </Text>
       {response.data.map(record => (
-        <DatasetRow key={record.id} record={record} />
+        <DatasetRow key={record.id} record={record} onTagClick={onTagClick} />
       ))}
+      {totalPages > 1 && (
+        <Group justify="center">
+          <Pagination total={totalPages} value={page} onChange={onPageChange} />
+        </Group>
+      )}
     </Stack>
   )
 }

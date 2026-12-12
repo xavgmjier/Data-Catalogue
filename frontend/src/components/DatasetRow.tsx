@@ -5,7 +5,7 @@ import type { Dataset } from "../types"
 
 interface DatasetRowProps {
   record: Dataset
-  onTagClick?: (tag: string) => void
+  onTagClick: (tag: string) => void
 }
 
 const formatDate = (value: string): string => new Date(value).toLocaleDateString()
@@ -74,7 +74,8 @@ export const DatasetRow = ({ record, onTagClick }: DatasetRowProps) => {
               type="button"
               variant="light"
               style={{ cursor: "pointer" }}
-              onClick={() => onTagClick?.(tag)}
+              aria-label={`Filter by tag ${tag}`}
+              onClick={() => onTagClick(tag)}
             >
               {tag}
             </Badge>

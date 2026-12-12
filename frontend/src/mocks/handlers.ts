@@ -27,7 +27,6 @@ export const handlers = [
       )
     }
     const { records, total } = listMockDatasets({
-      q: url.searchParams.get("q"),
       tag: url.searchParams.get("tag"),
       limit,
       offset,

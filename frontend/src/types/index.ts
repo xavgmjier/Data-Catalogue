@@ -28,7 +28,6 @@ export interface Pagination {
 }
 
 export interface ListParams {
-  q?: string
   tag?: string | null
   limit: number
   offset: number

@@ -6,7 +6,6 @@ import type { Dataset, DeletedDataset } from "../types"
 import { curate } from "./curate"
 
 interface ListMockOptions {
-  q?: string | null
   tag?: string | null
   limit: number
   offset: number
@@ -91,6 +90,22 @@ export const addMockDataset = (input: {
   return record
 }
 
+// Adds `count` numbered datasets on top of whatever the database holds, so
+// tests can fill several pages. The names use the id that will be assigned.
+export const addMockDatasets = (count: number): Dataset[] => {
+  const added: Dataset[] = []
+  for (let index = 0; index < count; index += 1) {
+    added.push(
+      addMockDataset({
+        name: `Mock dataset ${nextId}`,
+        owner: "Test Team",
+        description: "A dataset added by the tests to fill the pages.",
+      }),
+    )
+  }
+  return added
+}
+
 export const deleteMockDataset = (id: string): DeletedDataset | null => {
   const record = records.find(existing => existing.id === id)
   if (record === undefined) {
@@ -104,9 +119,8 @@ export const deleteMockDataset = (id: string): DeletedDataset | null => {
 export const listMockDatasets = (
   options: ListMockOptions,
 ): { records: Dataset[]; total: number } => {
-  const text = normaliseFilter(options.q)
   const tagFilter = normaliseFilter(options.tag)
-  const matches = records.filter(record => matchesFilters(record, text, tagFilter))
+  const matches = records.filter(record => matchesFilters(record, tagFilter))
   matches.sort((left, right) => {
     if (left.created_at !== right.created_at) {
       return right.created_at.localeCompare(left.created_at)
@@ -127,13 +141,7 @@ const normaliseFilter = (value: string | null | undefined): string | null => {
   return trimmed === "" ? null : trimmed
 }
 
-const matchesFilters = (record: Dataset, text: string | null, tag: string | null): boolean => {
-  if (text !== null) {
-    const fields = [record.name, record.owner, record.description]
-    if (!fields.some(field => field.toLowerCase().includes(text))) {
-      return false
-    }
-  }
+const matchesFilters = (record: Dataset, tag: string | null): boolean => {
   if (tag !== null && !record.tags.some(existing => existing.toLowerCase() === tag)) {
     return false
   }
