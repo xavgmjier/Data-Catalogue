@@ -1,4 +1,5 @@
 import { Box, Container, Stack, Title } from "@mantine/core"
+import { DatasetForm } from "./components/DatasetForm"
 import { DatasetList } from "./components/DatasetList"
 
 export const App = () => (
@@ -6,6 +7,7 @@ export const App = () => (
     <Container size="md" py="xl">
       <Stack gap="lg">
         <Title order={1}>Data Catalogue</Title>
+        <DatasetForm onCreated={() => {}} />
         <DatasetList params={{ limit: 25, offset: 0 }} />
       </Stack>
     </Container>

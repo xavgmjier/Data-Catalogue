@@ -1,6 +1,24 @@
 import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { http, HttpResponse } from "msw"
 import { App } from "./App"
+import { server } from "./mocks/server"
 import { renderWithProviders } from "./test/renderWithProviders"
+
+type User = ReturnType<typeof userEvent.setup>
+
+const TEST_PAYLOAD = {
+  name: "Trade Confirmations",
+  owner: "Middle Office",
+  description:
+    "Daily export of confirmed trades including instrument type, counterparty, notional value, and settlement date.",
+}
+
+const fillForm = async (user: User) => {
+  await user.type(screen.getByLabelText("Name"), TEST_PAYLOAD.name)
+  await user.type(screen.getByLabelText("Owner"), TEST_PAYLOAD.owner)
+  await user.type(screen.getByLabelText("Description"), TEST_PAYLOAD.description)
+}
 
 describe("App", () => {
   it("renders the page title", () => {
@@ -19,5 +37,88 @@ describe("App", () => {
     expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(second.compareDocumentPosition(third) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText("3 datasets")).toBeInTheDocument()
+  })
+
+  it("shows inline validation messages without sending a request", async () => {
+    const user = userEvent.setup()
+    let createRequests = 0
+    server.use(
+      http.post("/v1/datasets", () => {
+        createRequests += 1
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    renderWithProviders(<App />)
+
+    await user.click(screen.getByRole("button", { name: "Add dataset" }))
+
+    expect(screen.getByText("Name is required")).toBeInTheDocument()
+    expect(screen.getByText("Owner is required")).toBeInTheDocument()
+    expect(screen.getByText("Description is required")).toBeInTheDocument()
+    expect(createRequests).toBe(0)
+  })
+
+  it("shows server field errors under the matching inputs", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post("/v1/datasets", () =>
+        HttpResponse.json(
+          {
+            code: "validation_error",
+            message: "Validation failed",
+            errors: { name: "Name is already taken" },
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    renderWithProviders(<App />)
+
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Add dataset" }))
+
+    const errorMessage = await screen.findByText("Name is already taken")
+    expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByLabelText("Owner")).not.toHaveAttribute("aria-invalid", "true")
+    expect(errorMessage.parentElement).toContainElement(screen.getByLabelText("Name"))
+  })
+
+  it("shows an alert when a 400 has no field errors", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post("/v1/datasets", () =>
+        HttpResponse.json(
+          { code: "validation_error", message: "Request body must be a valid JSON object" },
+          { status: 400 },
+        ),
+      ),
+    )
+    renderWithProviders(<App />)
+
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Add dataset" }))
+
+    expect(await screen.findByText("Request body must be a valid JSON object")).toBeInTheDocument()
+  })
+
+  it("adds a dataset, shows a notification and clears the form", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+
+    await screen.findByText("Customer Transactions")
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Add dataset" }))
+
+    expect(await screen.findByText("Trade Confirmations")).toBeInTheDocument()
+    expect(screen.getByText("4 datasets")).toBeInTheDocument()
+    expect(screen.getByText("trading")).toBeInTheDocument()
+    expect(screen.getByText("settlements")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Daily export of confirmed trades including instrument type, counterparty, notional value, and settlement date.",
+      ),
+    ).toBeInTheDocument()
+    expect(await screen.findByText("Dataset added")).toBeInTheDocument()
+    expect(screen.getByLabelText("Name")).toHaveValue("")
   })
 })
