@@ -1,17 +1,13 @@
 import { Alert, Button, Paper, Stack, TextInput, Textarea } from "@mantine/core"
 import { useState } from "react"
 import type { FormEvent } from "react"
+import { datasetInputSchema, type DatasetInput } from "../api/schemas"
 import { isApiError } from "../api/http"
 import { useCreateDataset } from "../hooks/useCreateDataset"
-import type { DatasetInput } from "../types"
-import { getFieldErrors } from "../utils/errorMapping"
 import { notifyError } from "../utils/notify"
-import { validateDatasetInput } from "../utils/validation"
+import { validateDatasetInput, type FieldErrors } from "../utils/validation"
 
 const EMPTY_FORM: DatasetInput = { name: "", owner: "", description: "" }
-
-type Field = keyof DatasetInput
-type FormErrors = Partial<Record<Field, string>>
 
 interface DatasetFormProps {
   onCreated: () => void
@@ -19,11 +15,11 @@ interface DatasetFormProps {
 
 export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
   const [form, setForm] = useState<DatasetInput>(EMPTY_FORM)
-  const [errors, setErrors] = useState<FormErrors>({})
+  const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const createDataset = useCreateDataset()
 
-  const setFieldError = (field: Field, message: string | undefined) => {
+  const setFieldError = (field: keyof DatasetInput, message: string | undefined) => {
     setErrors(previous => {
       const next = { ...previous }
       if (message === undefined) {
@@ -35,13 +31,13 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
     })
   }
 
-  const setFieldValue = (field: Field, value: string) => {
+  const setFieldValue = (field: keyof DatasetInput, value: string) => {
     setForm(previous => ({ ...previous, [field]: value }))
     setFieldError(field, undefined)
     setFormError(null)
   }
 
-  const validateField = (field: Field) => () => {
+  const validateField = (field: keyof DatasetInput) => () => {
     setFieldError(field, validateDatasetInput(form)[field])
   }
 
@@ -51,11 +47,19 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
       return
     }
     if (error.status === 400) {
-      const fieldErrors = getFieldErrors(error)
+      // Only the form's own fields can be shown inline; anything else the
+      // server says goes to the form-level alert.
+      const fieldErrors: FieldErrors = {}
+      for (const field of ["name", "owner", "description"] as const) {
+        const message = error.fieldErrors[field]
+        if (message !== undefined) {
+          fieldErrors[field] = message
+        }
+      }
       if (Object.keys(fieldErrors).length === 0) {
         setFormError(error.message)
       } else {
-        setErrors(fieldErrors as FormErrors)
+        setErrors(fieldErrors)
       }
       return
     }
@@ -71,7 +75,9 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
     }
     setFormError(null)
     try {
-      await createDataset.mutateAsync(form)
+      // The parsed result is the trimmed input; the raw form state is never sent.
+      const input = datasetInputSchema.parse(form)
+      await createDataset.mutateAsync(input)
       setForm(EMPTY_FORM)
       setErrors({})
       onCreated()

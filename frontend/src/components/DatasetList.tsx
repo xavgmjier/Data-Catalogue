@@ -28,7 +28,9 @@ export const DatasetList = ({ params, page, onPageChange, onTagClick }: DatasetL
     }
   }, [response, page, onPageChange])
 
-  if (datasets.isError) {
+  // A failed load matters only when there is nothing on screen; if a
+  // background refresh fails, the list stays up.
+  if (datasets.isError && response === undefined) {
     return (
       <Alert color="red">
         <Group justify="space-between">

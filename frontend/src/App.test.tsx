@@ -80,6 +80,29 @@ describe("App", () => {
     expect(errorMessage.parentElement).toContainElement(screen.getByLabelText("Name"))
   })
 
+  it("shows the server message when a 400 has no matching field", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post("/v1/datasets", () =>
+        HttpResponse.json(
+          {
+            code: "validation_error",
+            message: "Validation failed",
+            errors: { body: "Unreadable request" },
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    renderWithProviders(<App />)
+
+    await screen.findByText("Customer Transactions")
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Add dataset" }))
+
+    expect(await screen.findByText("Validation failed")).toBeInTheDocument()
+  })
+
   it("adds a dataset, shows a notification and clears the form", async () => {
     const user = userEvent.setup()
     renderWithProviders(<App />)
@@ -90,13 +113,10 @@ describe("App", () => {
 
     expect(await screen.findByText("Trade Confirmations")).toBeInTheDocument()
     expect(screen.getByText("4 datasets")).toBeInTheDocument()
+    // The mock returns fixed tags and summary: no curation in the frontend.
     expect(screen.getByText("trading")).toBeInTheDocument()
     expect(screen.getByText("settlements")).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "Daily export of confirmed trades including instrument type, counterparty, notional value, and settlement date.",
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText("A daily export of confirmed trades.")).toBeInTheDocument()
     expect(await screen.findByText("Dataset added")).toBeInTheDocument()
     expect(screen.getByLabelText("Name")).toHaveValue("")
   })
@@ -121,7 +141,7 @@ describe("App", () => {
 
     expect(await screen.findByText("2 datasets")).toBeInTheDocument()
     expect(screen.queryByText("Customer Transactions")).not.toBeInTheDocument()
-    expect(await screen.findByText("Dataset Customer Transactions deleted")).toBeInTheDocument()
+    expect(await screen.findByText('Dataset "Customer Transactions" deleted')).toBeInTheDocument()
   })
 
   it("handles deleting a dataset that was already removed", async () => {

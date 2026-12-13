@@ -1,7 +1,7 @@
 import { Box, Container, Stack, Title } from "@mantine/core"
 import { useState } from "react"
-import { DatasetForm } from "./components/DatasetForm"
 import { DatasetFilters } from "./components/DatasetFilters"
+import { DatasetForm } from "./components/DatasetForm"
 import { DatasetList } from "./components/DatasetList"
 import { PAGE_SIZE } from "./utils/pagination"
 
@@ -14,14 +14,9 @@ export const App = () => {
     setPage(1)
   }
 
+  // Clearing the tag filter also resets the page: a new dataset is newest
+  // first, so it lands on page 1 and the user sees it.
   const clearTagFilter = () => {
-    setTag(null)
-    setPage(1)
-  }
-
-  // A new dataset is newest first, so it lands on page 1; clearing the tag
-  // filter makes sure the user sees it.
-  const handleCreated = () => {
     setTag(null)
     setPage(1)
   }
@@ -31,7 +26,7 @@ export const App = () => {
       <Container size="md" py="xl">
         <Stack gap="lg">
           <Title order={1}>Data Catalogue</Title>
-          <DatasetForm onCreated={handleCreated} />
+          <DatasetForm onCreated={clearTagFilter} />
           <DatasetFilters tag={tag} onClearTag={clearTagFilter} />
           <DatasetList
             params={{ tag, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }}
