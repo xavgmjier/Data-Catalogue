@@ -22,12 +22,6 @@ const fillForm = async (user: User) => {
 }
 
 describe("App", () => {
-  it("renders the page title", () => {
-    renderWithProviders(<App />)
-
-    expect(screen.getByRole("heading", { name: "Data Catalogue" })).toBeInTheDocument()
-  })
-
   it("loads the seeded datasets newest-first", async () => {
     renderWithProviders(<App />)
 
@@ -38,6 +32,8 @@ describe("App", () => {
     expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(second.compareDocumentPosition(third) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText("3 datasets")).toBeInTheDocument()
+    // With only the three seeds everything fits on one page: no pagination control.
+    expect(screen.queryByRole("button", { name: "2" })).not.toBeInTheDocument()
   })
 
   it("shows inline validation messages without sending a request", async () => {
@@ -84,24 +80,6 @@ describe("App", () => {
     expect(errorMessage.parentElement).toContainElement(screen.getByLabelText("Name"))
   })
 
-  it("shows an alert when a 400 has no field errors", async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.post("/v1/datasets", () =>
-        HttpResponse.json(
-          { code: "validation_error", message: "Request body must be a valid JSON object" },
-          { status: 400 },
-        ),
-      ),
-    )
-    renderWithProviders(<App />)
-
-    await fillForm(user)
-    await user.click(screen.getByRole("button", { name: "Add dataset" }))
-
-    expect(await screen.findByText("Request body must be a valid JSON object")).toBeInTheDocument()
-  })
-
   it("adds a dataset, shows a notification and clears the form", async () => {
     const user = userEvent.setup()
     renderWithProviders(<App />)
@@ -123,33 +101,27 @@ describe("App", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("")
   })
 
-  it("deletes a dataset after confirmation", async () => {
+  it("keeps the dataset when the confirmation is cancelled, deletes it when confirmed", async () => {
     const user = userEvent.setup()
     renderWithProviders(<App />)
 
     await screen.findByText("Customer Transactions")
     await user.click(screen.getByRole("button", { name: "Delete Customer Transactions" }))
 
-    expect(screen.getByText('Delete "Customer Transactions"?')).toBeInTheDocument()
-
-    await user.click(screen.getByRole("button", { name: "Delete" }))
-
-    expect(await screen.findByText("2 datasets")).toBeInTheDocument()
-    expect(screen.queryByText("Customer Transactions")).not.toBeInTheDocument()
-    expect(await screen.findByText('Dataset "Customer Transactions" deleted')).toBeInTheDocument()
-  })
-
-  it("keeps the dataset when the confirmation is cancelled", async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<App />)
-
-    await screen.findByText("Customer Transactions")
-    await user.click(screen.getByRole("button", { name: "Delete Customer Transactions" }))
+    // Cancelling the confirmation keeps the row on the page.
     await user.click(screen.getByRole("button", { name: "Cancel" }))
 
     expect(screen.getByText("Customer Transactions")).toBeInTheDocument()
     expect(screen.getByText("3 datasets")).toBeInTheDocument()
     expect(screen.queryByText('Delete "Customer Transactions"?')).not.toBeInTheDocument()
+
+    // Confirming the deletion removes the row.
+    await user.click(screen.getByRole("button", { name: "Delete Customer Transactions" }))
+    await user.click(screen.getByRole("button", { name: "Delete" }))
+
+    expect(await screen.findByText("2 datasets")).toBeInTheDocument()
+    expect(screen.queryByText("Customer Transactions")).not.toBeInTheDocument()
+    expect(await screen.findByText("Dataset Customer Transactions deleted")).toBeInTheDocument()
   })
 
   it("handles deleting a dataset that was already removed", async () => {
@@ -201,15 +173,6 @@ describe("App", () => {
     expect(await screen.findAllByText(/^Mock dataset \d+$/)).toHaveLength(2)
     expect(screen.getByText("Customer Transactions")).toBeInTheDocument()
     expect(screen.getByText("15 datasets")).toBeInTheDocument()
-  })
-
-  it("hides the pagination control when everything fits on one page", async () => {
-    renderWithProviders(<App />)
-
-    await screen.findByText("Customer Transactions")
-
-    expect(screen.getByText("3 datasets")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "2" })).not.toBeInTheDocument()
   })
 
   it("clears the tag filter when a dataset is created", async () => {

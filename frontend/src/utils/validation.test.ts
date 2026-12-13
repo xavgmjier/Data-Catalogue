@@ -1,16 +1,6 @@
 import { validateDatasetInput } from "./validation"
 
 describe("validateDatasetInput", () => {
-  it("accepts a valid input", () => {
-    expect(
-      validateDatasetInput({
-        name: "Trade Confirmations",
-        owner: "Middle Office",
-        description: "Daily export of confirmed trades.",
-      }),
-    ).toEqual({})
-  })
-
   it("requires every field after trimming", () => {
     expect(validateDatasetInput({ name: "   ", owner: "", description: " \t " })).toEqual({
       name: "Name is required",
@@ -20,26 +10,26 @@ describe("validateDatasetInput", () => {
   })
 
   it("enforces the same length limits as the server", () => {
-    const values = {
-      name: "a".repeat(101),
-      owner: "b".repeat(101),
-      description: "c".repeat(1001),
-    }
+    // Values exactly at the limits pass ...
+    expect(
+      validateDatasetInput({
+        name: `   ${"a".repeat(100)}   `,
+        owner: "b".repeat(100),
+        description: "c".repeat(1000),
+      }),
+    ).toEqual({})
 
-    expect(validateDatasetInput(values)).toEqual({
+    // ... and one character over fails, with the same messages as the server.
+    expect(
+      validateDatasetInput({
+        name: "a".repeat(101),
+        owner: "b".repeat(101),
+        description: "c".repeat(1001),
+      }),
+    ).toEqual({
       name: "Name must be at most 100 characters",
       owner: "Owner must be at most 100 characters",
       description: "Description must be at most 1000 characters",
     })
-  })
-
-  it("accepts values exactly at the limits", () => {
-    const values = {
-      name: `   ${"a".repeat(100)}   `,
-      owner: "b".repeat(100),
-      description: "c".repeat(1000),
-    }
-
-    expect(validateDatasetInput(values)).toEqual({})
   })
 })

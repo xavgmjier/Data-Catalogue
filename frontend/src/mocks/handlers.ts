@@ -1,6 +1,6 @@
 // The MSW handlers for the dataset API, answering with the same envelopes,
 // status codes and error messages as the real server. Tests override single
-// handlers with server.use(...) to simulate 400, 429 or 500 responses.
+// handlers with server.use(...) to simulate 400 or 500 responses.
 
 import { http, HttpResponse } from "msw"
 import { addMockDataset, deleteMockDataset, listMockDatasets } from "./db"

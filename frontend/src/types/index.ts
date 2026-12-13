@@ -48,5 +48,4 @@ export interface ApiError extends Error {
   status: number
   code: string
   fieldErrors: Record<string, string>
-  retryAfter: number | null
 }

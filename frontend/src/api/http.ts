@@ -12,17 +12,12 @@ const NETWORK_ERROR_BODY: ApiErrorBody = {
   message: "Could not reach the server",
 }
 
-export const createApiError = (
-  status: number,
-  body: ApiErrorBody,
-  retryAfter: number | null,
-): ApiError =>
+export const createApiError = (status: number, body: ApiErrorBody): ApiError =>
   Object.assign(new Error(body.message), {
     name: "ApiError",
     status,
     code: body.code,
     fieldErrors: body.errors ?? {},
-    retryAfter,
   })
 
 export const isApiError = (value: unknown): value is ApiError =>
@@ -47,12 +42,12 @@ export const request = async <T>(path: string, init: RequestInit = {}): Promise<
     if (isApiError(error)) {
       throw error
     }
-    throw createApiError(0, NETWORK_ERROR_BODY, null)
+    throw createApiError(0, NETWORK_ERROR_BODY)
   }
 }
 
 const buildResponseError = async (response: Response): Promise<ApiError> =>
-  createApiError(response.status, await readErrorBody(response), readRetryAfter(response))
+  createApiError(response.status, await readErrorBody(response))
 
 const readErrorBody = async (response: Response): Promise<ApiErrorBody> => {
   try {
@@ -80,13 +75,4 @@ const isFieldErrors = (value: unknown): value is Record<string, string> => {
     return false
   }
   return Object.values(value).every(message => typeof message === "string")
-}
-
-const readRetryAfter = (response: Response): number | null => {
-  const header = response.headers.get("Retry-After")
-  if (header === null) {
-    return null
-  }
-  const seconds = Number(header)
-  return Number.isFinite(seconds) ? seconds : null
 }
