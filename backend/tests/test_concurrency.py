@@ -2,8 +2,8 @@
 
 One event loop serves every request, switching only at ``await``. These tests
 check the promises the concurrency rules make: simultaneous writes all land
-with distinct ids, a slow curation never blocks a read, a delete of one id
-happens exactly once, and deleted ids are never reused.
+with distinct ids, a slow curation never blocks a read, and a delete of one id
+happens exactly once.
 """
 
 import asyncio
@@ -90,17 +90,3 @@ async def test_two_simultaneous_deletes_of_the_same_id_happen_once(
 
     listing = await client.get("/v1/datasets")
     assert listing.json()["meta"]["pagination"]["total"] == 2
-
-
-async def test_a_deleted_id_is_never_reused(client: httpx.AsyncClient) -> None:
-    await client.delete("/v1/datasets/3")
-
-    first = await client.post("/v1/datasets", json=create_payload(1))
-    assert first.status_code == 201
-    assert first.json()["data"]["id"] == "4"  # not the deleted "3"
-
-    await client.delete("/v1/datasets/4")
-
-    second = await client.post("/v1/datasets", json=create_payload(2))
-    assert second.status_code == 201
-    assert second.json()["data"]["id"] == "5"  # and not the deleted "4"

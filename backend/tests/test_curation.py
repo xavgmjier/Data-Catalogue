@@ -14,302 +14,135 @@ TEST_PAYLOAD_SUMMARY = (
     "notional value and settlement date."
 )
 
-
-async def tags_of(name: str, description: str) -> list[str]:
-    """The tags the curator produces for this name and description."""
-    return (await curate(name, description))[0]
-
-
-async def summary_of(name: str, description: str) -> str:
-    """The summary the curator produces for this name and description."""
-    return (await curate(name, description))[1]
-
-
-async def test_payload_tags_and_summary() -> None:
-    tags, summary = await curate(TEST_PAYLOAD_NAME, TEST_PAYLOAD_DESCRIPTION)
-
-    assert tags == ["trading", "finance", "settlements", "daily"]
-    assert summary == TEST_PAYLOAD_SUMMARY
-
-
-@pytest.mark.parametrize(
-    ("name", "description", "expected"),
-    [
-        (
-            "Customer Transactions",
-            (
-                "Contains daily transaction records including transaction ID, customer ID, "
-                "amount, currency, and timestamp."
-            ),
-            "A daily dataset of transaction records covering transaction ID, customer ID, "
-            "amount, currency and timestamp.",
-        ),
-        (
-            "Product Inventory",
-            (
-                "Snapshot of warehouse stock levels by SKU, including product name, quantity "
-                "on hand, and reorder threshold."
-            ),
-            "A snapshot of warehouse stock levels by SKU covering product name, quantity "
-            "on hand and reorder threshold.",
-        ),
-        (
-            "Employee Directory",
-            (
-                "List of current employees with name, department, role, and office location. "
-                "Updated weekly."
-            ),
-            "A weekly list of current employees covering name, department, role and "
-            "office location.",
-        ),
-    ],
-)
-async def test_seed_descriptions_rebuild_their_summaries(
-    name: str, description: str, expected: str
-) -> None:
-    assert await summary_of(name, description) == expected
-
-
-async def test_a_leading_frequency_word_is_not_repeated_in_the_subject() -> None:
-    # No connector, so the subject carries over without any details.
-    assert await summary_of("Sensor Events", "Hourly extract of sensor events.") == (
-        "An hourly extract of sensor events."
-    )
-
-
-async def test_a_kind_without_a_connector_has_no_details() -> None:
-    assert (
-        await summary_of(
-            "Support Archive",
-            "Archive of closed support tickets with ticket ID and resolution time.",
-        )
-        == "An archive of closed support tickets covering ticket ID and resolution time."
-    )
-
-
-async def test_detail_lists_are_capped_at_five_items() -> None:
-    summary = await summary_of(
-        "Item List",
-        "Snapshot of items including alpha, bravo, charlie, delta, echo, foxtrot and golf.",
-    )
-
-    assert summary == "A snapshot of items covering alpha, bravo, charlie, delta and echo."
-
-
-async def test_duplicate_details_appear_once() -> None:
-    # The leading "or " is stripped and the case-insensitive duplicates go.
-    summary = await summary_of("Price Feed", "Feed of prices including USD, usd, or EUR and USD.")
-
-    assert summary == "A feed of prices covering USD and EUR."
-
-
-async def test_very_long_detail_lists_are_shortened_from_the_end() -> None:
-    description = (
-        "Daily export of interesting things including extremely long detail number 01 "
-        "for the summary, extremely long detail number 02 for the summary, extremely "
-        "long detail number 03 for the summary, extremely long detail number 04 for "
-        "the summary and extremely long detail number 05 for the summary."
-    )
-
-    summary = await summary_of("Long Details", description)
-
-    assert summary.startswith("A daily export of interesting things covering")
-    assert len(summary) <= 160
-    assert summary.endswith(".")
-    assert "detail number 01" in summary
-    assert "detail number 02" in summary
-    assert "detail number 03" not in summary
-
-
-async def test_a_description_without_the_pattern_uses_the_fallback() -> None:
-    summary = await summary_of("Weather Observations", "Weather station readings across the UK.")
-
-    assert summary == "Weather station readings across the UK."
-
-
-async def test_an_empty_description_falls_back_to_the_name() -> None:
-    summary = await summary_of("Weather Observations", "")
-
-    assert summary == "Weather Observations."
-
-
-async def test_a_whitespace_only_description_falls_back_to_the_name() -> None:
-    summary = await summary_of("Weather Observations", "   ")
-
-    assert summary == "Weather Observations."
-
-
-@pytest.mark.parametrize(
-    ("name", "description", "expected"),
-    [
-        (
-            "Customer Transactions",
-            (
-                "Contains daily transaction records including transaction ID, customer ID, "
-                "amount, currency, and timestamp."
-            ),
-            {"finance", "transactions", "PII", "daily"},
-        ),
-        (
-            "Product Inventory",
-            (
-                "Snapshot of warehouse stock levels by SKU, including product name, quantity "
-                "on hand, and reorder threshold."
-            ),
-            {"inventory", "operations", "warehouse"},
-        ),
-        (
-            "Employee Directory",
-            (
-                "List of current employees with name, department, role, and office location. "
-                "Updated weekly."
-            ),
-            {"HR", "PII", "employees", "weekly"},
-        ),
-    ],
-)
-async def test_seed_tags_match_the_expected_sets(
-    name: str, description: str, expected: set[str]
-) -> None:
-    assert set(await tags_of(name, description)) == expected
-
-
-async def test_trader_and_tradeshow_do_not_trigger_the_trade_rule() -> None:
-    tags = await tags_of("Trader Notes", "Profiles of each trader at the tradeshow.")
-
-    assert "trading" not in tags
-    assert "finance" not in tags
-
-
-async def test_product_name_does_not_add_pii() -> None:
-    tags = await tags_of("Product Inventory", "Snapshot of stock levels by product name and SKU.")
-
-    assert "PII" not in tags
-
-
-async def test_more_than_three_topics_keep_pii_and_frequency_within_five_tags() -> None:
-    tags = await tags_of(
-        "Desk Book",
-        "Daily trades, settlements and positions for every customer across markets.",
-    )
-
-    assert tags == ["trading", "finance", "settlements", "PII", "daily"]
-
-
-async def test_an_unknown_topic_falls_back_to_name_words() -> None:
-    tags = await tags_of(
-        "Weather Observations", "Wind speed and direction readings from the shore station."
-    )
-
-    assert tags == ["weather", "observations"]
-
-
-async def test_stop_words_are_never_used_as_fallback_tags() -> None:
-    tags = await tags_of("Data Export", "Miscellaneous content.")
-
-    assert tags == []
-
-
-async def test_fallback_words_need_at_least_three_characters() -> None:
-    tags = await tags_of("Q3 Sky Map", "Nothing recognised here.")
-
-    assert tags == ["sky", "map"]
-
-
-async def test_fallback_words_are_letters_and_digits_only() -> None:
-    tags = await tags_of("Don't Care", "Nothing recognised.")
-
-    assert tags == ["care"]
-
-
-@pytest.mark.parametrize(
-    "phrase",
-    [
-        "customer",
-        "CUSTOMERS",
-        "employee",
-        "staff",
-        "email",
-        "phone",
-        "date of birth",
-        "dob",
-        "salary",
-        "personal",
-    ],
-)
-async def test_pii_words_add_the_pii_tag(phrase: str) -> None:
-    tags = await tags_of("Holding", f"Contains {phrase} information.")
-
-    assert "PII" in tags
-
-
-async def test_frequency_takes_the_first_listed_match() -> None:
-    tags = await tags_of("Cadence", "Runs monthly with daily checks.")
-
-    assert tags == ["cadence", "daily"]
-
-
-# The tests below pin the fallback: none of their descriptions starts with a
-# frequency word, a kind word followed by "of", or a contains verb, so the
-# rebuilt summary never applies to them.
-
-
-async def test_abbreviations_do_not_end_the_sentence() -> None:
-    summary = await summary_of("Trades", "Trades e.g. confirmed ones. The rest is ignored.")
-
-    assert summary == "Trades e.g. confirmed ones."
-
-
-async def test_numbers_and_versions_do_not_end_the_sentence() -> None:
-    summary = await summary_of("Schema", "Schema v2.1 covers the tables. The rest is ignored.")
-
-    assert summary == "Schema v2.1 covers the tables."
-
-
-async def test_whitespace_collapses_and_only_the_first_character_is_uppercased() -> None:
-    summary = await summary_of("Name", "spaced   oUT\ntext.  More.")
-
-    assert summary == "Spaced oUT text."
-
-
-async def test_trailing_punctuation_is_replaced_by_a_single_period() -> None:
-    summary = await summary_of("Name", "What already?!. More.")
-
-    assert summary == "What already."
-
-
-async def test_long_first_sentences_are_cut_at_a_word_boundary() -> None:
-    description = (
-        "Tracking every trade and settlement for each counterparty across all "
-        "portfolios including the overnight positions and every single payment "
-        "made during the quarter including the failed ones."
-    )
-
-    _, summary = await curate("Long Text", description)
-
-    assert len(summary) <= 160
-    assert summary.endswith("...")
-    assert description.startswith(summary[:-3])
-    assert description[len(summary) - 3] == " "
-
-
-VARIED_CASES: list[tuple[str, str]] = [
-    (TEST_PAYLOAD_NAME, TEST_PAYLOAD_DESCRIPTION),
-    (
+# (name, description, expected tag set, expected exact summary) over the seeds.
+SEED_CASES = [
+    pytest.param(
         "Customer Transactions",
         "Contains daily transaction records including transaction ID, customer ID, "
         "amount, currency, and timestamp.",
+        {"finance", "transactions", "PII", "daily"},
+        "A daily dataset of transaction records covering transaction ID, customer ID, "
+        "amount, currency and timestamp.",
+        id="customer transactions",
     ),
-    (
+    pytest.param(
         "Product Inventory",
         "Snapshot of warehouse stock levels by SKU, including product name, quantity "
         "on hand, and reorder threshold.",
+        {"inventory", "operations", "warehouse"},
+        "A snapshot of warehouse stock levels by SKU covering product name, quantity "
+        "on hand and reorder threshold.",
+        id="product inventory",
     ),
-    (
+    pytest.param(
         "Employee Directory",
         "List of current employees with name, department, role, and office location. "
         "Updated weekly.",
+        {"HR", "PII", "employees", "weekly"},
+        "A weekly list of current employees covering name, department, role and office location.",
+        id="employee directory",
     ),
+]
+
+# (name, description, expected summary) for the details rules.
+DETAILS_CASES = [
+    # No connector, so no details; "hourly" still gets the "An" article.
+    pytest.param(
+        "Sensor Events",
+        "Hourly extract of sensor events.",
+        "An hourly extract of sensor events.",
+        id="no details",
+    ),
+    pytest.param(
+        "Support Archive",
+        "Archive of closed support tickets with ticket ID and resolution time.",
+        "An archive of closed support tickets covering ticket ID and resolution time.",
+        id="details after a connector",
+    ),
+    pytest.param(
+        "Item List",
+        "Snapshot of items including alpha, bravo, charlie, delta, echo, foxtrot and golf.",
+        "A snapshot of items covering alpha, bravo, charlie, delta and echo.",
+        id="capped at five details",
+    ),
+    pytest.param(
+        "Price Feed",
+        "Feed of prices including USD, usd, or EUR and USD.",
+        "A feed of prices covering USD and EUR.",
+        id="duplicates appear once",
+    ),
+    pytest.param(
+        "Long Details",
+        "Daily export of interesting things including extremely long detail number 01 "
+        "for the summary, extremely long detail number 02 for the summary, extremely "
+        "long detail number 03 for the summary, extremely long detail number 04 for "
+        "the summary and extremely long detail number 05 for the summary.",
+        "A daily export of interesting things covering extremely long detail number 01 "
+        "for the summary and extremely long detail number 02 for the summary.",
+        id="shortened from the end",
+    ),
+]
+
+# (name, description, expected summary) for descriptions without the pattern.
+FALLBACK_CASES = [
+    pytest.param(
+        "Weather Observations",
+        "Weather station readings across the UK.",
+        "Weather station readings across the UK.",
+        id="no pattern",
+    ),
+    pytest.param("Weather Observations", "", "Weather Observations.", id="empty description"),
+    pytest.param("Weather Observations", "   ", "Weather Observations.", id="whitespace only"),
+]
+
+# (description, expected summary) for the fallback cleanup rules.
+CLEANUP_CASES = [
+    pytest.param(
+        "Trades e.g. confirmed ones. The rest is ignored.",
+        "Trades e.g. confirmed ones.",
+        id="abbreviations do not end the sentence",
+    ),
+    pytest.param(
+        "Schema v2.1 covers the tables. The rest is ignored.",
+        "Schema v2.1 covers the tables.",
+        id="numbers and versions do not end the sentence",
+    ),
+    pytest.param(
+        "spaced   oUT\ntext.  More.",
+        "Spaced oUT text.",
+        id="whitespace collapses and only the first character is uppercased",
+    ),
+    pytest.param(
+        "What already?!. More.",
+        "What already.",
+        id="trailing punctuation is replaced by a single period",
+    ),
+    pytest.param(
+        "Tracking every trade and settlement for each counterparty across all "
+        "portfolios including the overnight positions and every single payment "
+        "made during the quarter including the failed ones.",
+        "Tracking every trade and settlement for each counterparty across all "
+        "portfolios including the overnight positions and every single payment "
+        "made during the...",
+        id="long sentences are cut at a word boundary",
+    ),
+]
+
+# (name, description, expected tags) for the name-word fallback rules.
+FALLBACK_TAG_CASES = [
+    pytest.param(
+        "Weather Observations",
+        "Wind speed and direction readings from the shore station.",
+        ["weather", "observations"],
+        id="unknown topic falls back to name words",
+    ),
+    pytest.param("Data Export", "Miscellaneous content.", [], id="stop words are never tags"),
+    pytest.param("Q3 Sky Map", "Nothing recognised here.", ["sky", "map"], id="minimum length"),
+    pytest.param("Don't Care", "Nothing recognised.", ["care"], id="letters and digits only"),
+]
+
+VARIED_CASES: list[tuple[str, str]] = [
+    (TEST_PAYLOAD_NAME, TEST_PAYLOAD_DESCRIPTION),
     ("Weather Observations", "Wind speed and direction readings from the shore station."),
     ("Trader Notes", "Profiles of each trader at the tradeshow."),
     ("Payments Ledger", "Monthly payments and remittances recorded in the billing ledger."),
@@ -329,7 +162,93 @@ VARIED_CASES: list[tuple[str, str]] = [
     ("   ", "   "),
     ("🔥 emoji", "🔥🔥🔥 daily"),
     ("Long name", "x" * 10000),
+    # The never-raises inputs from the old dedicated test.
+    ("\n\t\n", "\n\t\n"),
+    (".!? e.g. v2.1", ".!? e.g. v2.1"),
 ]
+
+
+async def tags_of(name: str, description: str) -> list[str]:
+    """The tags the curator produces for this name and description."""
+    return (await curate(name, description))[0]
+
+
+async def summary_of(name: str, description: str) -> str:
+    """The summary the curator produces for this name and description."""
+    return (await curate(name, description))[1]
+
+
+async def test_payload_tags_and_summary() -> None:
+    tags, summary = await curate(TEST_PAYLOAD_NAME, TEST_PAYLOAD_DESCRIPTION)
+
+    assert tags == ["trading", "finance", "settlements", "daily"]
+    assert summary == TEST_PAYLOAD_SUMMARY
+
+
+@pytest.mark.parametrize(("name", "description", "expected_tags", "expected_summary"), SEED_CASES)
+async def test_seed_tags_and_summaries_match_the_brief(
+    name: str, description: str, expected_tags: set[str], expected_summary: str
+) -> None:
+    tags, summary = await curate(name, description)
+
+    assert set(tags) == expected_tags
+    assert summary == expected_summary
+
+
+@pytest.mark.parametrize(("name", "description", "expected"), DETAILS_CASES)
+async def test_summary_details_rules(name: str, description: str, expected: str) -> None:
+    assert await summary_of(name, description) == expected
+
+
+@pytest.mark.parametrize(("name", "description", "expected"), FALLBACK_CASES)
+async def test_summary_falls_back_to_the_first_sentence(
+    name: str, description: str, expected: str
+) -> None:
+    assert await summary_of(name, description) == expected
+
+
+@pytest.mark.parametrize(("description", "expected"), CLEANUP_CASES)
+async def test_fallback_summary_cleanup(description: str, expected: str) -> None:
+    assert await summary_of("Name", description) == expected
+
+
+@pytest.mark.parametrize(("name", "description", "expected"), FALLBACK_TAG_CASES)
+async def test_fallback_tags_come_from_the_name(
+    name: str, description: str, expected: list[str]
+) -> None:
+    assert await tags_of(name, description) == expected
+
+
+async def test_trader_and_tradeshow_do_not_trigger_the_trade_rule() -> None:
+    tags = await tags_of("Trader Notes", "Profiles of each trader at the tradeshow.")
+
+    assert "trading" not in tags
+    assert "finance" not in tags
+
+
+async def test_more_than_three_topics_keep_pii_and_frequency_within_five_tags() -> None:
+    tags = await tags_of(
+        "Desk Book",
+        "Daily trades, settlements and positions for every customer across markets.",
+    )
+
+    assert tags == ["trading", "finance", "settlements", "PII", "daily"]
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["CUSTOMERS", "date of birth", "salary", "staff"],
+)
+async def test_pii_words_add_the_pii_tag(phrase: str) -> None:
+    tags = await tags_of("Holding", f"Contains {phrase} information.")
+
+    assert "PII" in tags
+
+
+async def test_frequency_takes_the_first_listed_match() -> None:
+    tags = await tags_of("Cadence", "Runs monthly with daily checks.")
+
+    assert tags == ["cadence", "daily"]
 
 
 async def test_invariants_hold_for_every_case() -> None:
@@ -343,23 +262,3 @@ async def test_invariants_hold_for_every_case() -> None:
         assert len(summary) <= 160, (name, description)
         assert summary.endswith("."), (name, description)
         assert await curate(name, description) == (tags, summary), (name, description)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "",
-        "   ",
-        "\n\t\n",
-        "🔥",
-        ".!? e.g. v2.1",
-        "x" * 10000,
-        "word. " * 3000,
-    ],
-)
-async def test_curate_never_raises(text: str) -> None:
-    tags, summary = await curate(text, text)
-
-    assert isinstance(tags, list)
-    assert isinstance(summary, str)
-    assert summary

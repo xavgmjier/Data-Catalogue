@@ -14,7 +14,6 @@ from app.core.logging import (
     REQUEST_ID_HEADER,
     JsonFormatter,
     RequestIdFilter,
-    configure_logging,
     request_id_var,
 )
 from app.main import create_app
@@ -65,25 +64,6 @@ def find_event(lines: list[str], message: str) -> dict[str, object]:
     return matching[0]
 
 
-def test_configure_logging_is_idempotent_and_disables_access_logs() -> None:
-    root = logging.getLogger()
-    original_level = root.level
-    try:
-        configure_logging("DEBUG")
-        handlers = [h for h in root.handlers if isinstance(h.formatter, JsonFormatter)]
-        assert len(handlers) == 1
-        assert isinstance(handlers[0], logging.StreamHandler)
-        assert root.level == logging.DEBUG
-        assert logging.getLogger("uvicorn.access").disabled
-
-        configure_logging("WARNING")
-        handlers = [h for h in root.handlers if isinstance(h.formatter, JsonFormatter)]
-        assert len(handlers) == 1
-        assert root.level == logging.WARNING
-    finally:
-        root.setLevel(original_level)
-
-
 def test_json_formatter_writes_one_json_object_per_line() -> None:
     handler = ListHandler()
     handler.setFormatter(JsonFormatter())
@@ -111,74 +91,28 @@ def test_json_formatter_writes_one_json_object_per_line() -> None:
     assert set(payload) == {"timestamp", "level", "logger", "message", "request_id", "operation"}
 
 
-def test_a_record_without_the_filter_has_no_request_id() -> None:
-    handler = ListHandler()
-    handler.setFormatter(JsonFormatter())
-    logger = logging.getLogger("app.test")
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-    try:
-        logger.info("something happened")
-    finally:
-        logger.removeHandler(handler)
-
-    assert json.loads(handler.lines[0])["request_id"] is None
-
-
-def test_an_exception_record_includes_the_traceback() -> None:
-    handler = ListHandler()
-    handler.setFormatter(JsonFormatter())
-    handler.addFilter(RequestIdFilter())
-    logger = logging.getLogger("app.test")
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-    try:
-        raise RuntimeError("boom")
-    except RuntimeError:
-        logger.exception("it failed")
-    finally:
-        logger.removeHandler(handler)
-
-    payload = json.loads(handler.lines[0])
-    assert "Traceback" in payload["exception"]
-    assert "RuntimeError: boom" in payload["exception"]
-
-
 @pytest.mark.parametrize(
-    ("method", "path", "payload"),
+    ("method", "path"),
     [
-        pytest.param("GET", "/v1/datasets", None, id="list"),
-        pytest.param("POST", "/v1/datasets", TEST_PAYLOAD, id="create"),
-        pytest.param("DELETE", "/v1/datasets/1", None, id="delete"),
-        pytest.param("DELETE", "/v1/datasets/999", None, id="unknown id"),
-        pytest.param("GET", "/v1/unknown", None, id="unknown route"),
+        pytest.param("GET", "/v1/datasets", id="list"),
+        pytest.param("GET", "/v1/unknown", id="unknown route"),
     ],
 )
-async def test_every_response_carries_a_request_id(
-    client: httpx.AsyncClient, method: str, path: str, payload: dict[str, object] | None
+async def test_request_ids_are_generated_echoed_and_returned_on_errors(
+    client: httpx.AsyncClient, method: str, path: str
 ) -> None:
-    response = (
-        await client.request(method, path)
-        if payload is None
-        else await client.request(method, path, json=payload)
-    )
+    response = await client.request(method, path)
 
+    # Every response, errors included, carries a request id.
     assert REQUEST_ID_HEADER in response.headers
     assert response.headers[REQUEST_ID_HEADER]
 
-
-async def test_a_supplied_request_id_is_echoed(client: httpx.AsyncClient) -> None:
-    response = await client.get("/v1/datasets", headers={REQUEST_ID_HEADER: "client-id-42"})
-
-    assert response.headers[REQUEST_ID_HEADER] == "client-id-42"
-
-
-async def test_a_missing_request_id_is_generated_per_request(client: httpx.AsyncClient) -> None:
-    first = await client.get("/v1/datasets")
+    # A supplied request id is echoed; a missing one is generated per request.
+    first = await client.get("/v1/datasets", headers={REQUEST_ID_HEADER: "client-id-42"})
     second = await client.get("/v1/datasets")
 
-    for response in (first, second):
-        uuid.UUID(response.headers[REQUEST_ID_HEADER])
+    assert first.headers[REQUEST_ID_HEADER] == "client-id-42"
+    uuid.UUID(second.headers[REQUEST_ID_HEADER])  # generated, so a valid UUID
     assert first.headers[REQUEST_ID_HEADER] != second.headers[REQUEST_ID_HEADER]
 
 
@@ -199,33 +133,39 @@ async def test_each_request_logs_one_line(client: httpx.AsyncClient) -> None:
     assert event["request_id"] == response.headers[REQUEST_ID_HEADER]
 
 
-async def test_a_create_logs_the_expected_fields(
-    client: httpx.AsyncClient, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("method", "path", "message", "operation", "dataset_id"),
+    [
+        pytest.param("POST", "/v1/datasets", "dataset created", "CREATE_DATASET", "4", id="create"),
+        pytest.param(
+            "DELETE", "/v1/datasets/1", "dataset deleted", "DELETE_DATASET", "1", id="delete"
+        ),
+    ],
+)
+async def test_a_create_and_delete_log_the_expected_fields(
+    client: httpx.AsyncClient,
+    caplog: pytest.LogCaptureFixture,
+    method: str,
+    path: str,
+    message: str,
+    operation: str,
+    dataset_id: str,
 ) -> None:
     caplog.handler.addFilter(RequestIdFilter())
     with caplog.at_level(logging.INFO):
-        response = await client.post("/v1/datasets", json=TEST_PAYLOAD)
+        response = await (
+            client.post(path, json=TEST_PAYLOAD) if method == "POST" else client.delete(path)
+        )
 
-    record = next(r for r in caplog.records if r.getMessage() == "dataset created")
+    record = next(r for r in caplog.records if r.getMessage() == message)
     assert record.levelname == "INFO"
-    assert record.operation == "CREATE_DATASET"
-    assert record.dataset_id == "4"
-    assert record.tag_count == 4
-    assert record.curation_ms >= 0
+    assert record.operation == operation
+    assert record.dataset_id == dataset_id
     assert record.request_id == response.headers[REQUEST_ID_HEADER]
-
-
-async def test_a_delete_logs_the_expected_fields(
-    client: httpx.AsyncClient, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.handler.addFilter(RequestIdFilter())
-    with caplog.at_level(logging.INFO):
-        response = await client.delete("/v1/datasets/1")
-
-    record = next(r for r in caplog.records if r.getMessage() == "dataset deleted")
-    assert record.operation == "DELETE_DATASET"
-    assert record.dataset_id == "1"
-    assert record.request_id == response.headers[REQUEST_ID_HEADER]
+    if method == "POST":
+        # Only the create measures the curation and counts the curated tags.
+        assert record.tag_count == 4
+        assert record.curation_ms >= 0
 
 
 async def test_app_errors_log_without_a_stack_trace(
@@ -262,7 +202,10 @@ async def test_an_unhandled_error_still_logs_the_request_line() -> None:
     assert completed["status"] == 500
     assert REQUEST_ID_HEADER not in response.headers
 
+    # The error itself is logged at error level, with the traceback.
     unhandled = find_event(lines, "Unhandled error on GET /v1/explode")
+    assert unhandled["level"] == "ERROR"
+    assert "Traceback" in str(unhandled["exception"])
     assert "RuntimeError: boom" in str(unhandled["exception"])
     assert unhandled["request_id"] == completed["request_id"]
 

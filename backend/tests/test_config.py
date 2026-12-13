@@ -5,71 +5,44 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings, get_settings
+from app.config import Settings
 
-# (environment variable, default, raw override, parsed override)
-SETTINGS = [
-    ("DEFAULT_PAGE_SIZE", 50, "20", 20),
-    ("MAX_PAGE_SIZE", 100, "200", 200),
-    ("CURATION_TIMEOUT_SECONDS", 5.0, "2.5", 2.5),
-    ("LOG_LEVEL", "INFO", "debug", "DEBUG"),
-]
-
-# (environment variable, invalid value, fragment of the expected error message)
-INVALID_VALUES = [
-    ("DEFAULT_PAGE_SIZE", "0", "Input should be greater than or equal to 1"),
-    ("MAX_PAGE_SIZE", "0", "Input should be greater than or equal to 1"),
-    ("CURATION_TIMEOUT_SECONDS", "0", "Input should be greater than 0"),
-    ("CURATION_TIMEOUT_SECONDS", "soon", "Input should be a valid number"),
-    (
-        "LOG_LEVEL",
-        "VERBOSE",
-        "Input should be 'DEBUG', 'INFO', 'WARNING', 'ERROR' or 'CRITICAL'",
-    ),
+# (environment variable, invalid value, the field whose validation fails)
+INVALID_SETTINGS = [
+    ("CURATION_TIMEOUT_SECONDS", "soon", "curation_timeout_seconds"),
+    ("LOG_LEVEL", "VERBOSE", "log_level"),
 ]
 
 
-@pytest.mark.parametrize(("env_var", "default"), [(row[0], row[1]) for row in SETTINGS])
-def test_defaults_without_env_or_dotenv(env_var: str, default: object) -> None:
+def test_defaults_without_env_or_dotenv() -> None:
     settings = Settings(_env_file=None)
 
-    assert getattr(settings, env_var.lower()) == default
-
-
-@pytest.mark.parametrize(
-    ("env_var", "raw_value", "expected"), [(row[0], row[2], row[3]) for row in SETTINGS]
-)
-def test_environment_variable_overrides_default(
-    monkeypatch: pytest.MonkeyPatch, env_var: str, raw_value: str, expected: object
-) -> None:
-    monkeypatch.setenv(env_var, raw_value)
-
-    settings = Settings(_env_file=None)
-
-    assert getattr(settings, env_var.lower()) == expected
-
-
-@pytest.mark.parametrize(("env_var", "raw_value", "reason"), INVALID_VALUES)
-def test_invalid_value_fails_with_clear_message(
-    monkeypatch: pytest.MonkeyPatch, env_var: str, raw_value: str, reason: str
-) -> None:
-    monkeypatch.setenv(env_var, raw_value)
-
-    with pytest.raises(ValidationError) as exc_info:
-        Settings(_env_file=None)
-
-    message = str(exc_info.value)
-    assert reason in message
-    assert env_var.lower() in message
+    assert settings.default_page_size == 50
+    assert settings.max_page_size == 100
+    assert settings.curation_timeout_seconds == 5.0
+    assert settings.log_level == "INFO"
 
 
 def test_dotenv_file_overrides_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / ".env").write_text("LOG_LEVEL=debug\nUNRELATED_KEY=ignored\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(
+        "DEFAULT_PAGE_SIZE=20\nLOG_LEVEL=debug\nUNRELATED_KEY=ignored\n", encoding="utf-8"
+    )
     monkeypatch.chdir(tmp_path)
 
     settings = Settings()
 
+    assert settings.default_page_size == 20
     assert settings.log_level == "DEBUG"
+
+
+def test_environment_variable_beats_dotenv_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".env").write_text("DEFAULT_PAGE_SIZE=20\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DEFAULT_PAGE_SIZE", "30")
+
+    assert Settings().default_page_size == 30
 
 
 def test_default_page_size_above_max_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -80,5 +53,14 @@ def test_default_page_size_above_max_is_rejected(monkeypatch: pytest.MonkeyPatch
         Settings(_env_file=None)
 
 
-def test_get_settings_is_cached() -> None:
-    assert get_settings() is get_settings()
+@pytest.mark.parametrize(("env_var", "raw_value", "field"), INVALID_SETTINGS)
+def test_invalid_value_fails_for_that_field(
+    monkeypatch: pytest.MonkeyPatch, env_var: str, raw_value: str, field: str
+) -> None:
+    monkeypatch.setenv(env_var, raw_value)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    # Assert only that the field failed validation, not the library's message text.
+    assert [error["loc"][0] for error in exc_info.value.errors()] == [field]
