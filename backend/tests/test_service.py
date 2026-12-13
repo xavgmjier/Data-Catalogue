@@ -58,8 +58,8 @@ async def test_create_dataset_returns_the_stored_record() -> None:
     assert dataset.owner == "Risk Desk"
     assert dataset.tags == ["trading", "finance", "settlements", "daily"]
     assert dataset.summary == (
-        "Daily export of confirmed trades including instrument type, counterparty, "
-        "notional value, and settlement date."
+        "A daily export of confirmed trades covering instrument type, counterparty, "
+        "notional value and settlement date."
     )
     records, total = list_datasets(store, tag=None, limit=50, offset=0)
     assert total == 4

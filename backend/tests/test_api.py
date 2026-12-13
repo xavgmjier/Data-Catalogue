@@ -66,8 +66,8 @@ async def test_create_returns_201_with_the_curated_record(client: httpx.AsyncCli
     assert record["owner"] == "Middle Office"
     assert record["tags"] == ["trading", "finance", "settlements", "daily"]
     assert record["summary"] == (
-        "Daily export of confirmed trades including instrument type, counterparty, "
-        "notional value, and settlement date."
+        "A daily export of confirmed trades covering instrument type, counterparty, "
+        "notional value and settlement date."
     )
     assert record["created_at"].endswith("Z")
 

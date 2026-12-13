@@ -1,4 +1,10 @@
-"""Keyword curation: deterministic tags and a one-sentence summary.
+"""Keyword curation: deterministic tags and a rebuilt one-sentence summary.
+
+The summary is rebuilt from the parts of the description: when the first
+sentence reads "<frequency> <kind> of <subject>, <connector> <details>", it is
+recomposed as "<article> <frequency> <kind> of <subject> covering <details>",
+with the details deduplicated and capped; anything else keeps the cleaned-up
+first sentence as before. Both paths are capped at 160 characters.
 
 The curator is a pure, total function of the name and the description: no
 network, no randomness, no stored state, and it never raises for any string
@@ -15,8 +21,6 @@ Curator = Callable[[str, str], Awaitable[tuple[list[str], str]]]
 MAX_TOPIC_TAGS = 3
 MIN_TOPIC_TAGS = 2
 MIN_FALLBACK_WORD_LENGTH = 3
-MAX_SUMMARY_LENGTH = 160
-SUMMARY_CUT_POSITION = 157
 
 TOPIC_RULES: list[tuple[re.Pattern[str], list[str]]] = [
     (re.compile(r"\b(trades?|traded|trading)\b", re.IGNORECASE), ["trading", "finance"]),
@@ -75,8 +79,34 @@ PII_WORDS = (
 )
 PII_PATTERN = re.compile(r"\b(" + "|".join(PII_WORDS) + r")\b", re.IGNORECASE)
 
-FREQUENCY_TAGS = ("hourly", "daily", "weekly", "monthly", "quarterly")
-FREQUENCY_PATTERNS = [(re.compile(rf"\b{tag}\b", re.IGNORECASE), tag) for tag in FREQUENCY_TAGS]
+# The frequency vocabulary is shared by the tag logic and the summary rebuild;
+# both always look at name + description, in this order.
+FREQUENCY_WORDS = ("hourly", "daily", "weekly", "monthly", "quarterly")
+FREQUENCY_PATTERNS = [(re.compile(rf"\b{word}\b", re.IGNORECASE), word) for word in FREQUENCY_WORDS]
+
+# The vocabulary the rebuilt summary is composed from.
+KIND_WORDS = (
+    "export",
+    "snapshot",
+    "list",
+    "feed",
+    "extract",
+    "log",
+    "register",
+    "report",
+    "table",
+    "archive",
+)
+CONTAINS_VERBS = ("contains", "includes", "holds", "stores")
+CONNECTORS = ("including", "with", "containing", "covering", "comprising", "featuring", "such as")
+DETAIL_LIMIT = 5
+SUMMARY_MAX_LENGTH = 160
+SUMMARY_CUT_POSITION = 157
+
+KIND_PATTERN = re.compile(r"^(" + "|".join(KIND_WORDS) + r") of (.+)$", re.IGNORECASE)
+CONTAINS_VERB_PATTERN = re.compile(r"^(" + "|".join(CONTAINS_VERBS) + r") (.+)$", re.IGNORECASE)
+CONNECTOR_PATTERN = re.compile(r"\b(" + "|".join(CONNECTORS) + r")\b", re.IGNORECASE)
+LEADING_FREQUENCY_PATTERN = re.compile(r"^(" + "|".join(FREQUENCY_WORDS) + r") ", re.IGNORECASE)
 
 STOP_WORDS = {
     "the",
@@ -101,15 +131,15 @@ ABBREVIATIONS = ("e.g.", "i.e.", "etc.", "vs.")
 
 
 async def curate(name: str, description: str) -> tuple[list[str], str]:
-    """Derive deterministic tags and a one-sentence summary for a dataset."""
+    """Derive deterministic tags and a rebuilt one-sentence summary for a dataset."""
     search_text = f"{name} {description}"
     tags = _topic_tags(search_text, name)
     if PII_PATTERN.search(search_text):
         _append_unique(tags, "PII")
-    frequency = _frequency_tag(search_text)
+    frequency = _frequency_word(name, description)
     if frequency is not None:
         _append_unique(tags, frequency)
-    return tags, _summarise(name, description)
+    return tags, build_summary(name, description)
 
 
 def _topic_tags(search_text: str, name: str) -> list[str]:
@@ -135,11 +165,12 @@ def _topic_tags(search_text: str, name: str) -> list[str]:
     return tags
 
 
-def _frequency_tag(search_text: str) -> str | None:
-    """The first frequency word that appears in the text, in the order listed."""
-    for pattern, tag in FREQUENCY_PATTERNS:
+def _frequency_word(name: str, description: str) -> str | None:
+    """The first frequency word appearing in name + description, in the listed order."""
+    search_text = f"{name} {description}"
+    for pattern, word in FREQUENCY_PATTERNS:
         if pattern.search(search_text):
-            return tag
+            return word
     return None
 
 
@@ -149,6 +180,97 @@ def _append_unique(tags: list[str], tag: str) -> None:
         tags.append(tag)
 
 
+def build_summary(name: str, description: str) -> str:
+    """Rebuild the summary from the parts of a matching description.
+
+    A first sentence shaped "<frequency> <kind> of <subject>, <connector>
+    <details>" becomes "<article> <frequency> <kind> of <subject> covering
+    <details>". Anything else falls back to the cleaned-up first sentence.
+    """
+    text = _tidy_spaces(description)
+    if not text:
+        return _summarise(name, description)
+    sentence = _strip_trailing_punctuation(_first_sentence(text))
+    sentence = LEADING_FREQUENCY_PATTERN.sub("", sentence)
+    kind, rest = _match_start(sentence)
+    if kind is None:
+        return _summarise(name, description)
+    subject, details_text = _split_at_connector(rest)
+    subject = subject.strip().rstrip(" ,")
+    frequency = _frequency_word(name, description)
+    if frequency is not None:
+        subject = _tidy_spaces(re.sub(rf"\b{frequency}\b", "", subject, flags=re.IGNORECASE))
+    if not subject:
+        return _summarise(name, description)
+    details = _detail_items(details_text)
+    summary = _compose_summary(frequency, kind, subject, details)
+    while len(summary) > SUMMARY_MAX_LENGTH and details:
+        details = details[:-1]
+        summary = _compose_summary(frequency, kind, subject, details)
+    if len(summary) > SUMMARY_MAX_LENGTH:
+        return _summarise(name, description)
+    return summary
+
+
+def _match_start(sentence: str) -> tuple[str | None, str]:
+    """The kind and the remaining text when the sentence starts like the pattern."""
+    match = KIND_PATTERN.match(sentence)
+    if match is not None:
+        return match.group(1).lower(), match.group(2)
+    match = CONTAINS_VERB_PATTERN.match(sentence)
+    if match is not None:
+        return "dataset", match.group(2)
+    return None, ""
+
+
+def _split_at_connector(rest: str) -> tuple[str, str | None]:
+    """The text before the first connector and after it; no connector means no details."""
+    match = CONNECTOR_PATTERN.search(rest)
+    if match is None:
+        return rest, None
+    return rest[: match.start()], rest[match.end() :]
+
+
+def _detail_items(details_text: str | None) -> list[str]:
+    """The cleaned-up detail items, deduplicated case-insensitively, capped at the limit."""
+    if not details_text:
+        return []
+    items: list[str] = []
+    seen: set[str] = set()
+    for part in re.split(r",|\band\b", details_text, flags=re.IGNORECASE):
+        item = _tidy_spaces(part)
+        item = re.sub(r"^(?:and|or) ", "", item, flags=re.IGNORECASE)
+        item = _strip_trailing_punctuation(item)
+        if not item or item.lower() in seen:
+            continue
+        seen.add(item.lower())
+        items.append(item)
+        if len(items) == DETAIL_LIMIT:
+            break
+    return items
+
+
+def _compose_summary(frequency: str | None, kind: str, subject: str, details: list[str]) -> str:
+    """The composed summary sentence: article, frequency, kind, subject and details."""
+    next_word = frequency if frequency is not None else kind
+    article = "An" if next_word[0] in "aeiou" or next_word == "hourly" else "A"
+    words = [article]
+    if frequency is not None:
+        words.append(frequency)
+    words.extend((kind, "of", subject))
+    summary = " ".join(words)
+    if not details:
+        return f"{summary}."
+    return f"{summary} covering {_join_details(details)}."
+
+
+def _join_details(items: list[str]) -> str:
+    """Items joined with a comma between all but the last, which follows "and"."""
+    if len(items) == 1:
+        return items[0]
+    return ", ".join(items[:-1]) + f" and {items[-1]}"
+
+
 def _summarise(name: str, description: str) -> str:
     """The cleaned-up first sentence of the description, or the name if it is empty."""
     sentence = _first_sentence(" ".join(description.split()))
@@ -156,7 +278,7 @@ def _summarise(name: str, description: str) -> str:
         sentence = " ".join(name.split())
     summary = (sentence[0].upper() + sentence[1:]) if sentence else ""
     summary = _strip_trailing_punctuation(summary) + "."
-    if len(summary) > MAX_SUMMARY_LENGTH:
+    if len(summary) > SUMMARY_MAX_LENGTH:
         summary = _strip_trailing_punctuation(_cut_at_word_boundary(summary)) + "..."
     return summary
 
@@ -195,3 +317,8 @@ def _cut_at_word_boundary(text: str) -> str:
 def _strip_trailing_punctuation(text: str) -> str:
     """The text without trailing punctuation or whitespace."""
     return text.rstrip(punctuation + whitespace)
+
+
+def _tidy_spaces(text: str) -> str:
+    """The text with runs of whitespace collapsed and the ends trimmed."""
+    return " ".join(text.split())

@@ -9,6 +9,10 @@ TEST_PAYLOAD_DESCRIPTION = (
     "Daily export of confirmed trades including instrument type, counterparty, "
     "notional value, and settlement date."
 )
+TEST_PAYLOAD_SUMMARY = (
+    "A daily export of confirmed trades covering instrument type, counterparty, "
+    "notional value and settlement date."
+)
 
 
 async def tags_of(name: str, description: str) -> list[str]:
@@ -25,10 +29,114 @@ async def test_payload_tags_and_summary() -> None:
     tags, summary = await curate(TEST_PAYLOAD_NAME, TEST_PAYLOAD_DESCRIPTION)
 
     assert tags == ["trading", "finance", "settlements", "daily"]
-    assert summary == (
-        "Daily export of confirmed trades including instrument type, counterparty, "
-        "notional value, and settlement date."
+    assert summary == TEST_PAYLOAD_SUMMARY
+
+
+@pytest.mark.parametrize(
+    ("name", "description", "expected"),
+    [
+        (
+            "Customer Transactions",
+            (
+                "Contains daily transaction records including transaction ID, customer ID, "
+                "amount, currency, and timestamp."
+            ),
+            "A daily dataset of transaction records covering transaction ID, customer ID, "
+            "amount, currency and timestamp.",
+        ),
+        (
+            "Product Inventory",
+            (
+                "Snapshot of warehouse stock levels by SKU, including product name, quantity "
+                "on hand, and reorder threshold."
+            ),
+            "A snapshot of warehouse stock levels by SKU covering product name, quantity "
+            "on hand and reorder threshold.",
+        ),
+        (
+            "Employee Directory",
+            (
+                "List of current employees with name, department, role, and office location. "
+                "Updated weekly."
+            ),
+            "A weekly list of current employees covering name, department, role and "
+            "office location.",
+        ),
+    ],
+)
+async def test_seed_descriptions_rebuild_their_summaries(
+    name: str, description: str, expected: str
+) -> None:
+    assert await summary_of(name, description) == expected
+
+
+async def test_a_leading_frequency_word_is_not_repeated_in_the_subject() -> None:
+    # No connector, so the subject carries over without any details.
+    assert await summary_of("Sensor Events", "Hourly extract of sensor events.") == (
+        "An hourly extract of sensor events."
     )
+
+
+async def test_a_kind_without_a_connector_has_no_details() -> None:
+    assert (
+        await summary_of(
+            "Support Archive",
+            "Archive of closed support tickets with ticket ID and resolution time.",
+        )
+        == "An archive of closed support tickets covering ticket ID and resolution time."
+    )
+
+
+async def test_detail_lists_are_capped_at_five_items() -> None:
+    summary = await summary_of(
+        "Item List",
+        "Snapshot of items including alpha, bravo, charlie, delta, echo, foxtrot and golf.",
+    )
+
+    assert summary == "A snapshot of items covering alpha, bravo, charlie, delta and echo."
+
+
+async def test_duplicate_details_appear_once() -> None:
+    # The leading "or " is stripped and the case-insensitive duplicates go.
+    summary = await summary_of("Price Feed", "Feed of prices including USD, usd, or EUR and USD.")
+
+    assert summary == "A feed of prices covering USD and EUR."
+
+
+async def test_very_long_detail_lists_are_shortened_from_the_end() -> None:
+    description = (
+        "Daily export of interesting things including extremely long detail number 01 "
+        "for the summary, extremely long detail number 02 for the summary, extremely "
+        "long detail number 03 for the summary, extremely long detail number 04 for "
+        "the summary and extremely long detail number 05 for the summary."
+    )
+
+    summary = await summary_of("Long Details", description)
+
+    assert summary.startswith("A daily export of interesting things covering")
+    assert len(summary) <= 160
+    assert summary.endswith(".")
+    assert "detail number 01" in summary
+    assert "detail number 02" in summary
+    assert "detail number 03" not in summary
+
+
+async def test_a_description_without_the_pattern_uses_the_fallback() -> None:
+    summary = await summary_of("Weather Observations", "Weather station readings across the UK.")
+
+    assert summary == "Weather station readings across the UK."
+
+
+async def test_an_empty_description_falls_back_to_the_name() -> None:
+    summary = await summary_of("Weather Observations", "")
+
+    assert summary == "Weather Observations."
+
+
+async def test_a_whitespace_only_description_falls_back_to_the_name() -> None:
+    summary = await summary_of("Weather Observations", "   ")
+
+    assert summary == "Weather Observations."
 
 
 @pytest.mark.parametrize(
@@ -141,6 +249,11 @@ async def test_frequency_takes_the_first_listed_match() -> None:
     assert tags == ["cadence", "daily"]
 
 
+# The tests below pin the fallback: none of their descriptions starts with a
+# frequency word, a kind word followed by "of", or a contains verb, so the
+# rebuilt summary never applies to them.
+
+
 async def test_abbreviations_do_not_end_the_sentence() -> None:
     summary = await summary_of("Trades", "Trades e.g. confirmed ones. The rest is ignored.")
 
@@ -151,12 +264,6 @@ async def test_numbers_and_versions_do_not_end_the_sentence() -> None:
     summary = await summary_of("Schema", "Schema v2.1 covers the tables. The rest is ignored.")
 
     assert summary == "Schema v2.1 covers the tables."
-
-
-async def test_an_empty_description_falls_back_to_the_name() -> None:
-    summary = await summary_of("Weather Observations", "")
-
-    assert summary == "Weather Observations."
 
 
 async def test_whitespace_collapses_and_only_the_first_character_is_uppercased() -> None:
