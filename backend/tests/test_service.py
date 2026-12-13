@@ -1,6 +1,7 @@
 """Tests for the dataset service."""
 
 import asyncio
+import logging
 
 import pytest
 
@@ -58,6 +59,33 @@ async def test_a_failing_or_slow_curator_raises_curation_error_and_stores_nothin
 
     assert isinstance(exc_info.value.__cause__, cause_type)
     assert list_datasets(store, tag=None, limit=50, offset=0)[1] == 3
+
+
+async def test_a_failing_curator_logs_the_cause_with_a_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    store = make_store()
+    payload = make_payload()
+
+    with caplog.at_level(logging.ERROR):
+        with pytest.raises(CurationError):
+            await create_dataset(payload, store, failing_curator, TIMEOUT)
+
+    record = next(r for r in caplog.records if r.getMessage() == "curation failed")
+
+    # The record carries the operation, the exception class and the traceback.
+    assert record.levelname == "ERROR"
+    assert record.operation == "CREATE_DATASET"
+    assert record.error_type == "RuntimeError"
+    assert isinstance(record.exc_info, tuple)
+    formatted = logging.Formatter().formatException(record.exc_info)
+    assert "RuntimeError: model unavailable" in formatted
+
+    # The log output never contains the dataset's text.
+    output = caplog.text
+    assert payload.name not in output
+    assert payload.description not in output
+    assert "Risk Desk" not in output
 
 
 async def test_create_dataset_stores_the_curator_result() -> None:

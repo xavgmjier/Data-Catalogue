@@ -7,6 +7,7 @@ never the dataset text: a data catalogue may describe sensitive data.
 
 import json
 import logging
+import re
 import sys
 import time
 import uuid
@@ -19,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 REQUEST_ID_HEADER = "X-Request-ID"
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 logger = logging.getLogger(__name__)
@@ -78,7 +80,7 @@ class JsonFormatter(logging.Formatter):
         payload.update(self._extra_fields(record))
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
-        return json.dumps(payload)
+        return json.dumps(payload, default=str)
 
     def _extra_fields(self, record: logging.LogRecord) -> dict[str, Any]:
         """The fields a caller passed via ``extra=``, without the standard ones."""
@@ -111,7 +113,10 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Carry the request id in a context variable and through the response."""
-        request_id = request.headers.get(REQUEST_ID_HEADER) or uuid.uuid4().hex
+        incoming_id = request.headers.get(REQUEST_ID_HEADER)
+        request_id = incoming_id if REQUEST_ID_PATTERN.fullmatch(incoming_id or "") else None
+        if request_id is None:
+            request_id = uuid.uuid4().hex
         request_id_var.set(request_id)
         started = time.perf_counter()
         status = 500

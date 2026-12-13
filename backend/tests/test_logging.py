@@ -28,6 +28,15 @@ TEST_PAYLOAD = {
 }
 
 
+@pytest.fixture
+def restore_root_level() -> Iterator[None]:
+    """Give a test a root logger it can re-level; the original level comes back."""
+    root = logging.getLogger()
+    original_level = root.level
+    yield
+    root.setLevel(original_level)
+
+
 class ListHandler(logging.Handler):
     """A handler that collects the formatted lines in a list."""
 
@@ -231,3 +240,53 @@ async def test_the_log_output_never_contains_dataset_text(client: httpx.AsyncCli
         "daily",
     ):
         assert forbidden not in output
+
+
+async def test_create_app_configures_the_log_level(restore_root_level: None) -> None:
+    root = logging.getLogger()
+
+    create_app(Settings(_env_file=None, log_level="DEBUG"))
+
+    assert root.level == logging.DEBUG
+
+
+@pytest.mark.parametrize(
+    ("header_value", "expected"),
+    [
+        pytest.param("client-id-42", "client-id-42", id="a valid id is echoed"),
+        pytest.param("spaces spaces", None, id="an id with spaces is replaced"),
+        pytest.param("i" * 200, None, id="a 200-character id is replaced"),
+    ],
+)
+async def test_invalid_request_ids_are_replaced_with_generated_ones(
+    client: httpx.AsyncClient, header_value: str, expected: str | None
+) -> None:
+    response = await client.get("/v1/datasets", headers={REQUEST_ID_HEADER: header_value})
+
+    echoed = response.headers[REQUEST_ID_HEADER]
+    if expected is None:
+        uuid.UUID(echoed)  # replaced, so a valid UUID
+        assert echoed != header_value
+    else:
+        assert echoed == expected
+
+
+def test_the_formatter_serialises_values_that_are_not_json_safe() -> None:
+    handler = ListHandler()
+    handler.setFormatter(JsonFormatter())
+    handler.addFilter(RequestIdFilter())
+    logger = logging.getLogger("app.test")
+    original_level = logger.level
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+    try:
+        logger.info("odd extra", extra={"odd_field": {"a set", "of things"}})
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(original_level)
+
+    # One valid JSON line came out; the set was stringified, not dropped.
+    assert len(handler.lines) == 1
+    payload = json.loads(handler.lines[0])
+    assert payload["message"] == "odd extra"
+    assert "set" in payload["odd_field"]

@@ -2,10 +2,8 @@
 
 from fastapi import APIRouter, Depends, status
 
-from app.api.deps import get_curator, get_settings_dep, get_store
+from app.api.deps import PageParams, get_curator, get_page_params, get_settings_dep, get_store
 from app.config import Settings
-from app.core.error_handlers import _query_message
-from app.core.errors import ValidationError
 from app.models.dataset import Dataset, DatasetCreate, DeletedDataset
 from app.models.responses import DataResponse, ListResponse, Meta, Pagination
 from app.services import dataset_service
@@ -18,24 +16,16 @@ router = APIRouter(prefix="/datasets")
 @router.get("", response_model=ListResponse[Dataset])
 async def list_datasets(
     tag: str | None = None,
-    limit: int | None = None,
-    offset: int = 0,
     store: MemoryStore = Depends(get_store),
-    settings: Settings = Depends(get_settings_dep),
+    page: PageParams = Depends(get_page_params),
 ) -> ListResponse[Dataset]:
     """One page of datasets, newest first, tag-filtered and paged."""
-    page_size = settings.default_page_size if limit is None else limit
-    errors: dict[str, str] = {}
-    if not 1 <= page_size <= settings.max_page_size:
-        errors["limit"] = _query_message("limit", settings)
-    if offset < 0:
-        errors["offset"] = _query_message("offset", settings)
-    if errors:
-        raise ValidationError(errors=errors)
-    records, total = dataset_service.list_datasets(store, tag=tag, limit=page_size, offset=offset)
+    records, total = dataset_service.list_datasets(
+        store, tag=tag, limit=page.limit, offset=page.offset
+    )
     return ListResponse(
         data=records,
-        meta=Meta(pagination=Pagination(total=total, limit=page_size, offset=offset)),
+        meta=Meta(pagination=Pagination(total=total, limit=page.limit, offset=page.offset)),
     )
 
 
@@ -53,11 +43,11 @@ async def create_dataset(
     return DataResponse(data=dataset)
 
 
-@router.delete("/{id}", response_model=DataResponse[DeletedDataset])
+@router.delete("/{dataset_id}", response_model=DataResponse[DeletedDataset])
 async def delete_dataset(
-    id: str,
+    dataset_id: str,
     store: MemoryStore = Depends(get_store),
 ) -> DataResponse[DeletedDataset]:
     """Delete one dataset; unknown IDs answer 404."""
-    record = dataset_service.delete_dataset(store, id)
+    record = dataset_service.delete_dataset(store, dataset_id)
     return DataResponse(data=DeletedDataset(id=record.id, name=record.name))

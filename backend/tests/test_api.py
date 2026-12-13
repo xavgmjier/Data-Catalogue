@@ -1,10 +1,12 @@
 """Tests for the v1 dataset routes."""
 
+import logging
 from datetime import datetime
 
 import httpx
 import pytest
 from fastapi import FastAPI
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings
 from app.main import create_app
@@ -345,3 +347,35 @@ async def test_tag_filter_is_exact_case_insensitive_and_optional(
         "data": [],
         "meta": {"pagination": {"total": 0, "limit": 50, "offset": 0}},
     }
+
+
+async def test_the_api_docs_routes_answer_404_in_the_standard_shape(
+    client: httpx.AsyncClient,
+) -> None:
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        response = await client.get(path)
+
+        assert response.status_code == 404, path
+        assert response.json() == {"code": "not_found", "message": "Resource not found"}, path
+
+
+async def test_a_http_exception_answers_the_generic_500_with_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app = create_app(Settings(_env_file=None))
+
+    @app.get("/v1/explode-http")
+    async def explode_http() -> None:
+        raise StarletteHTTPException(status_code=503)
+
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        with caplog.at_level(logging.WARNING):
+            response = await client.get("/v1/explode-http")
+
+    assert response.status_code == 500
+    assert response.json() == {"code": "internal_error", "message": "Internal server error"}
+
+    record = next(r for r in caplog.records if r.getMessage() == "unexpected http exception")
+    assert record.levelname == "WARNING"
+    assert record.status == 503

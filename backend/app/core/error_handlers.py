@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings
 from app.core.errors import AppError, ValidationError
+from app.core.messages import label, query_message
 from app.models.responses import ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,11 @@ async def _handle_http_exception(request: Request, exc: StarletteHTTPException) 
     """Give framework-raised HTTP errors the standard shape."""
     shaped = HTTP_ERRORS.get(exc.status_code)
     if shaped is None:
-        # Only 404 and 405 are framework-raised; anything else is treated as unplanned.
+        # Only 404 and 405 are framework-raised; anything else is unplanned.
+        logger.warning(
+            "unexpected http exception",
+            extra={"status": exc.status_code},
+        )
         return _error_response(500, "internal_error", "Internal server error")
     code, message = shaped
     return _error_response(exc.status_code, code, message, headers=exc.headers)
@@ -78,7 +83,7 @@ def _field_messages(errors: Sequence[dict[str, Any]], settings: Settings) -> dic
         if field in messages:
             continue
         if error["loc"][0] == "query":
-            messages[field] = _query_message(field, settings)
+            messages[field] = query_message(field, settings)
         else:
             messages[field] = _body_message(field, error)
     return messages
@@ -92,30 +97,16 @@ def _describes_whole_body(error: dict[str, Any]) -> bool:
 
 def _body_message(field: str, error: dict[str, Any]) -> str:
     """The message for one invalid body field."""
-    label = _label(field)
+    field_label = label(field)
     error_type = error["type"]
     if error_type in ("missing", "string_too_short"):
-        return f"{label} is required"
+        return f"{field_label} is required"
     if error_type == "string_too_long":
-        return f"{label} must be at most {error['ctx']['max_length']} characters"
+        return f"{field_label} must be at most {error['ctx']['max_length']} characters"
     if error_type == "string_type" and error.get("input") is None:
         # A null value counts as missing, not as a wrong type.
-        return f"{label} is required"
-    return f"{label} is invalid"
-
-
-def _query_message(param: str, settings: Settings) -> str:
-    """The message for one invalid query parameter; the routes reuse it for range checks."""
-    if param == "limit":
-        return f"Limit must be a whole number between 1 and {settings.max_page_size}"
-    if param == "offset":
-        return "Offset must be a whole number of 0 or more"
-    return f"{_label(param)} is invalid"
-
-
-def _label(name: str) -> str:
-    """Turn a field or parameter name into the label its message uses."""
-    return name.replace("_", " ").capitalize()
+        return f"{field_label} is required"
+    return f"{field_label} is invalid"
 
 
 def _error_response(

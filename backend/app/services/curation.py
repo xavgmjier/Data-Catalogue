@@ -4,7 +4,9 @@ The summary is rebuilt from the parts of the description: when the first
 sentence reads "<frequency> <kind> of <subject>, <connector> <details>", it is
 recomposed as "<article> <frequency> <kind> of <subject> covering <details>",
 with the details deduplicated and capped; anything else keeps the cleaned-up
-first sentence as before. Both paths are capped at 160 characters.
+first sentence as before, unless it holds no letter or digit at all, in which
+case the name stands in, and a name without one either falls back to the fixed
+placeholder. All paths are capped at 160 characters.
 
 The curator is a pure, total function of the name and the description: no
 network, no randomness, no stored state, and it never raises for any string
@@ -102,6 +104,7 @@ CONNECTORS = ("including", "with", "containing", "covering", "comprising", "feat
 DETAIL_LIMIT = 5
 SUMMARY_MAX_LENGTH = 160
 SUMMARY_CUT_POSITION = 157
+NO_SUMMARY = "No summary available."
 
 KIND_PATTERN = re.compile(r"^(" + "|".join(KIND_WORDS) + r") of (.+)$", re.IGNORECASE)
 CONTAINS_VERB_PATTERN = re.compile(r"^(" + "|".join(CONTAINS_VERBS) + r") (.+)$", re.IGNORECASE)
@@ -166,12 +169,16 @@ def _topic_tags(search_text: str, name: str) -> list[str]:
 
 
 def _frequency_word(name: str, description: str) -> str | None:
-    """The first frequency word appearing in name + description, in the listed order."""
+    """The frequency word mentioned earliest in name + description."""
     search_text = f"{name} {description}"
-    for pattern, word in FREQUENCY_PATTERNS:
-        if pattern.search(search_text):
-            return word
-    return None
+    mentions = [
+        (match.start(), word)
+        for pattern, word in FREQUENCY_PATTERNS
+        if (match := pattern.search(search_text)) is not None
+    ]
+    if not mentions:
+        return None
+    return min(mentions)[1]
 
 
 def _append_unique(tags: list[str], tag: str) -> None:
@@ -272,15 +279,26 @@ def _join_details(items: list[str]) -> str:
 
 
 def _summarise(name: str, description: str) -> str:
-    """The cleaned-up first sentence of the description, or the name if it is empty."""
+    """The cleaned-up first sentence, or the name, or the fixed placeholder.
+
+    A first sentence without a single letter or digit (``???``) says nothing,
+    so the name stands in; a name without one either earns the placeholder.
+    """
     sentence = _first_sentence(" ".join(description.split()))
-    if not sentence:
+    if not _has_letter_or_digit(sentence):
         sentence = " ".join(name.split())
-    summary = (sentence[0].upper() + sentence[1:]) if sentence else ""
+    if not _has_letter_or_digit(sentence):
+        return NO_SUMMARY
+    summary = sentence[0].upper() + sentence[1:]
     summary = _strip_trailing_punctuation(summary) + "."
     if len(summary) > SUMMARY_MAX_LENGTH:
         summary = _strip_trailing_punctuation(_cut_at_word_boundary(summary)) + "..."
     return summary
+
+
+def _has_letter_or_digit(text: str) -> bool:
+    """Whether the text contains at least one letter or digit."""
+    return any(character.isalnum() for character in text)
 
 
 def _first_sentence(text: str) -> str:

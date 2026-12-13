@@ -93,6 +93,9 @@ FALLBACK_CASES = [
     ),
     pytest.param("Weather Observations", "", "Weather Observations.", id="empty description"),
     pytest.param("Weather Observations", "   ", "Weather Observations.", id="whitespace only"),
+    # A first sentence (or name) without a single letter or digit says nothing.
+    pytest.param("Raw Feed", "???", "Raw Feed.", id="sentence without letters or digits"),
+    pytest.param("???", "???", "No summary available.", id="nothing to summarise"),
 ]
 
 # (description, expected summary) for the fallback cleanup rules.
@@ -165,6 +168,9 @@ VARIED_CASES: list[tuple[str, str]] = [
     # The never-raises inputs from the old dedicated test.
     ("\n\t\n", "\n\t\n"),
     (".!? e.g. v2.1", ".!? e.g. v2.1"),
+    # No letter or digit anywhere.
+    ("Raw Feed", "???"),
+    ("???", "???"),
 ]
 
 
@@ -245,10 +251,17 @@ async def test_pii_words_add_the_pii_tag(phrase: str) -> None:
     assert "PII" in tags
 
 
-async def test_frequency_takes_the_first_listed_match() -> None:
-    tags = await tags_of("Cadence", "Runs monthly with daily checks.")
+async def test_frequency_takes_the_earliest_mention() -> None:
+    # "weekly" is mentioned first even though "daily" is listed earlier in the vocabulary.
+    tags, summary = await curate("Positions", "Weekly export of positions, refreshed daily.")
 
-    assert tags == ["cadence", "daily"]
+    assert tags == ["positions", "weekly"]
+    assert summary == "A weekly export of positions, refreshed daily."
+
+    # The name is searched before the description, so "daily" wins here.
+    tags = await tags_of("Daily Prices", "Closing prices, refreshed weekly.")
+
+    assert tags == ["pricing", "markets", "daily"]
 
 
 async def test_invariants_hold_for_every_case() -> None:
@@ -261,4 +274,6 @@ async def test_invariants_hold_for_every_case() -> None:
         assert summary, (name, description)
         assert len(summary) <= 160, (name, description)
         assert summary.endswith("."), (name, description)
+        # A summary always says something: at least one letter or digit.
+        assert any(character.isalnum() for character in summary), (name, description)
         assert await curate(name, description) == (tags, summary), (name, description)

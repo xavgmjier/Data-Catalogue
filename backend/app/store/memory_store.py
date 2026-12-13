@@ -8,8 +8,6 @@ state. The lock also keeps the store correct if a route is later changed to a
 plain ``def``, which FastAPI runs in a thread pool.
 """
 
-from __future__ import annotations
-
 import threading
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -50,16 +48,16 @@ class MemoryStore:
             self._next_id += 1
             return record.model_copy(deep=True)
 
-    def delete(self, id: str) -> Dataset | None:
+    def delete(self, dataset_id: str) -> Dataset | None:
         """Remove and return the record with this ID, or None if it is absent."""
         with self._lock:
-            record = self._records.pop(id, None)
+            record = self._records.pop(dataset_id, None)
             if record is None:
                 return None
-            del self._sequences[id]
+            del self._sequences[dataset_id]
             return record.model_copy(deep=True)
 
-    def list(
+    def list_page(
         self, tag: str | None = None, limit: int = 50, offset: int = 0
     ) -> tuple[list[Dataset], int]:
         """Filter by tag, sort newest first and page; returns copies and the total before paging."""
