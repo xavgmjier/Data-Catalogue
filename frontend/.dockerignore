@@ -1,0 +1,9 @@
+# Dependencies and build output are recreated inside the image.
+node_modules
+dist
+
+# Local configuration and coverage reports are not part of the build context.
+.env
+coverage
+
+.git

@@ -1,0 +1,27 @@
+# Runs the backend and the frontend together. The store is in memory, so
+# restarting a container resets its data; no volumes and no database.
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      LOG_LEVEL: INFO
+      DEFAULT_PAGE_SIZE: "10"
+      MAX_PAGE_SIZE: "100"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/datasets')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

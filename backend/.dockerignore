@@ -1,0 +1,14 @@
+# Virtual environments and caches are rebuilt inside the image.
+.venv
+venv
+__pycache__
+.pytest_cache
+.ruff_cache
+
+# Tests and local configuration never run in the image.
+tests
+.env
+*.pyc
+
+# Not part of the build context.
+.git
