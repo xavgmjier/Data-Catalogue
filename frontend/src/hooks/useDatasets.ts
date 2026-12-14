@@ -1,7 +1,7 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { listDatasets } from "../api/datasets"
-import type { ListParams } from "../types"
-import { datasetKeys } from "../utils/queryKeys"
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { listDatasets } from '../api/datasets'
+import type { ListParams } from '../types'
+import { datasetKeys } from '../utils/queryKeys'
 
 export const useDatasets = (params: ListParams) =>
   useQuery({

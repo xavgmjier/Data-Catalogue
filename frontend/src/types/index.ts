@@ -8,7 +8,7 @@ import type {
   DatasetInput,
   DeletedDataset,
   ListResponse,
-} from "../api/schemas"
+} from '../api/schemas'
 
 export type { ApiErrorBody, Dataset, DatasetInput, DeletedDataset, ListResponse }
 

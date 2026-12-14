@@ -1,9 +1,9 @@
-import { Alert, Button, Group, Loader, Pagination, Stack, Text } from "@mantine/core"
-import { useEffect } from "react"
-import { useDatasets } from "../hooks/useDatasets"
-import type { ListParams } from "../types"
-import { getTotalPages } from "../utils/pagination"
-import { DatasetRow } from "./DatasetRow"
+import { Alert, Button, Group, Loader, Pagination, Stack, Text } from '@mantine/core'
+import { useEffect } from 'react'
+import { useDatasets } from '../hooks/useDatasets'
+import type { ListParams } from '../types'
+import { getTotalPages } from '../utils/pagination'
+import { DatasetRow } from './DatasetRow'
 
 interface DatasetListProps {
   params: ListParams
@@ -58,7 +58,7 @@ export const DatasetList = ({ params, page, onPageChange, onTagClick }: DatasetL
   if (response.data.length === 0) {
     return (
       <Text c="dimmed">
-        {params.tag ? `No datasets with the tag "${params.tag}".` : "No datasets yet."}
+        {params.tag ? `No datasets with the tag "${params.tag}".` : 'No datasets yet.'}
       </Text>
     )
   }
@@ -68,9 +68,9 @@ export const DatasetList = ({ params, page, onPageChange, onTagClick }: DatasetL
   return (
     <Stack gap="md" style={datasets.isPlaceholderData ? { opacity: 0.6 } : undefined}>
       <Text size="sm" c="dimmed">
-        {total === 1 ? "1 dataset" : `${total} datasets`}
+        {total === 1 ? '1 dataset' : `${total} datasets`}
       </Text>
-      {response.data.map(record => (
+      {response.data.map((record) => (
         <DatasetRow key={record.id} record={record} onTagClick={onTagClick} />
       ))}
       {totalPages > 1 && (

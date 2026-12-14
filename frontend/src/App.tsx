@@ -1,9 +1,9 @@
-import { Box, Container, Stack, Title } from "@mantine/core"
-import { useState } from "react"
-import { DatasetFilters } from "./components/DatasetFilters"
-import { DatasetForm } from "./components/DatasetForm"
-import { DatasetList } from "./components/DatasetList"
-import { PAGE_SIZE } from "./utils/pagination"
+import { Box, Container, Stack, Title } from '@mantine/core'
+import { useState } from 'react'
+import { DatasetFilters } from './components/DatasetFilters'
+import { DatasetForm } from './components/DatasetForm'
+import { DatasetList } from './components/DatasetList'
+import { PAGE_SIZE } from './utils/pagination'
 
 export const App = () => {
   const [tag, setTag] = useState<string | null>(null)
@@ -22,7 +22,7 @@ export const App = () => {
   }
 
   return (
-    <Box style={{ minHeight: "100vh", background: "var(--mantine-color-gray-1)" }}>
+    <Box style={{ minHeight: '100vh', background: 'var(--mantine-color-gray-1)' }}>
       <Container size="md" py="xl">
         <Stack gap="lg">
           <Title order={1}>Data Catalogue</Title>

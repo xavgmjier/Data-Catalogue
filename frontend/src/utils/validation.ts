@@ -1,5 +1,5 @@
-import { datasetInputSchema } from "../api/schemas"
-import type { DatasetInput } from "../types"
+import { datasetInputSchema } from '../api/schemas'
+import type { DatasetInput } from '../types'
 
 export type FieldErrors = Partial<Record<keyof DatasetInput, string>>
 
@@ -12,7 +12,7 @@ export const validateDatasetInput = (values: DatasetInput): FieldErrors => {
   const errors: FieldErrors = {}
   for (const issue of parsed.error.issues) {
     const field = issue.path[0]
-    if (field === "name" || field === "owner" || field === "description") {
+    if (field === 'name' || field === 'owner' || field === 'description') {
       errors[field] ??= issue.message
     }
   }

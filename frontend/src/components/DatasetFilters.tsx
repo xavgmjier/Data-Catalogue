@@ -1,4 +1,4 @@
-import { Group, Pill, Text } from "@mantine/core"
+import { Group, Pill, Text } from '@mantine/core'
 
 interface DatasetFiltersProps {
   tag: string | null
@@ -18,7 +18,7 @@ export const DatasetFilters = ({ tag, onClearTag }: DatasetFiltersProps) => {
       <Pill
         withRemoveButton
         onRemove={onClearTag}
-        removeButtonProps={{ "aria-hidden": false, "aria-label": "Clear tag filter" }}
+        removeButtonProps={{ 'aria-hidden': false, 'aria-label': 'Clear tag filter' }}
       >
         {tag}
       </Pill>

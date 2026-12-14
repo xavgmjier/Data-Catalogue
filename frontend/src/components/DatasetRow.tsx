@@ -1,7 +1,7 @@
-import { ActionIcon, Badge, Button, Group, Paper, Popover, Stack, Text } from "@mantine/core"
-import { useState } from "react"
-import { useDeleteDataset } from "../hooks/useDeleteDataset"
-import type { Dataset } from "../types"
+import { ActionIcon, Badge, Button, Group, Paper, Popover, Stack, Text } from '@mantine/core'
+import { useState } from 'react'
+import { useDeleteDataset } from '../hooks/useDeleteDataset'
+import type { Dataset } from '../types'
 
 interface DatasetRowProps {
   record: Dataset
@@ -16,7 +16,7 @@ export const DatasetRow = ({ record, onTagClick }: DatasetRowProps) => {
 
   const closeConfirm = () => setConfirmOpen(false)
 
-  const toggleConfirm = () => setConfirmOpen(previous => !previous)
+  const toggleConfirm = () => setConfirmOpen((previous) => !previous)
 
   const requestDelete = () => {
     closeConfirm()
@@ -67,13 +67,13 @@ export const DatasetRow = ({ record, onTagClick }: DatasetRowProps) => {
         </Group>
         <Text size="sm">{record.summary}</Text>
         <Group gap="xs">
-          {record.tags.map(tag => (
+          {record.tags.map((tag) => (
             <Badge
               key={tag}
               component="button"
               type="button"
               variant="light"
-              style={{ cursor: "pointer" }}
+              style={{ cursor: 'pointer' }}
               aria-label={`Filter by tag ${tag}`}
               onClick={() => onTagClick(tag)}
             >

@@ -1,9 +1,9 @@
-import "@testing-library/jest-dom/vitest"
-import { afterAll, afterEach, beforeAll } from "vitest"
-import { resetMockDb } from "../mocks/db"
-import { server } from "../mocks/server"
+import '@testing-library/jest-dom/vitest'
+import { afterAll, afterEach, beforeAll } from 'vitest'
+import { resetMockDb } from '../mocks/db'
+import { server } from '../mocks/server'
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 
 afterEach(() => {
   server.resetHandlers()
@@ -13,7 +13,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 // jsdom does not implement these browser APIs, and Mantine calls them while rendering.
-Object.defineProperty(window, "matchMedia", {
+Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
     matches: false,
@@ -27,7 +27,7 @@ Object.defineProperty(window, "matchMedia", {
   }),
 })
 
-Object.defineProperty(window, "ResizeObserver", {
+Object.defineProperty(window, 'ResizeObserver', {
   writable: true,
   // A function expression rather than an arrow: Mantine calls `new ResizeObserver()`.
   value: function () {

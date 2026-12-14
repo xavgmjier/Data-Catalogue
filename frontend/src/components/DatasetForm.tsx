@@ -1,13 +1,13 @@
-import { Alert, Button, Paper, Stack, TextInput, Textarea } from "@mantine/core"
-import { useState } from "react"
-import type { FormEvent } from "react"
-import { datasetInputSchema, type DatasetInput } from "../api/schemas"
-import { isApiError } from "../api/http"
-import { useCreateDataset } from "../hooks/useCreateDataset"
-import { notifyError } from "../utils/notify"
-import { validateDatasetInput, type FieldErrors } from "../utils/validation"
+import { Alert, Button, Paper, Stack, TextInput, Textarea } from '@mantine/core'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { datasetInputSchema, type DatasetInput } from '../api/schemas'
+import { isApiError } from '../api/http'
+import { useCreateDataset } from '../hooks/useCreateDataset'
+import { notifyError } from '../utils/notify'
+import { validateDatasetInput, type FieldErrors } from '../utils/validation'
 
-const EMPTY_FORM: DatasetInput = { name: "", owner: "", description: "" }
+const EMPTY_FORM: DatasetInput = { name: '', owner: '', description: '' }
 
 interface DatasetFormProps {
   onCreated: () => void
@@ -20,7 +20,7 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
   const createDataset = useCreateDataset()
 
   const setFieldError = (field: keyof DatasetInput, message: string | undefined) => {
-    setErrors(previous => {
+    setErrors((previous) => {
       const next = { ...previous }
       if (message === undefined) {
         delete next[field]
@@ -32,7 +32,7 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
   }
 
   const setFieldValue = (field: keyof DatasetInput, value: string) => {
-    setForm(previous => ({ ...previous, [field]: value }))
+    setForm((previous) => ({ ...previous, [field]: value }))
     setFieldError(field, undefined)
     setFormError(null)
   }
@@ -50,7 +50,7 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
       // Only the form's own fields can be shown inline; anything else the
       // server says goes to the form-level alert.
       const fieldErrors: FieldErrors = {}
-      for (const field of ["name", "owner", "description"] as const) {
+      for (const field of ['name', 'owner', 'description'] as const) {
         const message = error.fieldErrors[field]
         if (message !== undefined) {
           fieldErrors[field] = message
@@ -94,26 +94,26 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
             label="Name"
             value={form.name}
             error={errors.name}
-            onChange={event => setFieldValue("name", event.currentTarget.value)}
-            onBlur={validateField("name")}
+            onChange={(event) => setFieldValue('name', event.currentTarget.value)}
+            onBlur={validateField('name')}
           />
           <TextInput
             label="Owner"
             value={form.owner}
             error={errors.owner}
-            onChange={event => setFieldValue("owner", event.currentTarget.value)}
-            onBlur={validateField("owner")}
+            onChange={(event) => setFieldValue('owner', event.currentTarget.value)}
+            onBlur={validateField('owner')}
           />
           <Textarea
             label="Description"
             value={form.description}
             error={errors.description}
-            onChange={event => setFieldValue("description", event.currentTarget.value)}
-            onBlur={validateField("description")}
+            onChange={(event) => setFieldValue('description', event.currentTarget.value)}
+            onBlur={validateField('description')}
           />
           {formError !== null && <Alert color="red">{formError}</Alert>}
           <Button type="submit" disabled={createDataset.isPending}>
-            {createDataset.isPending ? "Saving..." : "Add dataset"}
+            {createDataset.isPending ? 'Saving...' : 'Add dataset'}
           </Button>
         </Stack>
       </form>

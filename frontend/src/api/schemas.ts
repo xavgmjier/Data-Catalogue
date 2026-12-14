@@ -2,7 +2,7 @@
 // plus the form input. Types come from the schemas with z.infer, so the
 // shapes stay in one place. Unknown keys are stripped, never rejected.
 
-import { z } from "zod"
+import { z } from 'zod'
 
 export const datasetSchema = z.object({
   id: z.string(),
@@ -48,18 +48,18 @@ export const datasetInputSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Name is required")
-    .max(100, "Name must be at most 100 characters"),
+    .min(1, 'Name is required')
+    .max(100, 'Name must be at most 100 characters'),
   owner: z
     .string()
     .trim()
-    .min(1, "Owner is required")
-    .max(100, "Owner must be at most 100 characters"),
+    .min(1, 'Owner is required')
+    .max(100, 'Owner must be at most 100 characters'),
   description: z
     .string()
     .trim()
-    .min(1, "Description is required")
-    .max(1000, "Description must be at most 1000 characters"),
+    .min(1, 'Description is required')
+    .max(1000, 'Description must be at most 1000 characters'),
 })
 
 export type Dataset = z.infer<typeof datasetSchema>

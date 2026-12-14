@@ -1,34 +1,34 @@
-import type { ZodType } from "zod"
-import type { ApiError, ApiErrorBody } from "../types"
-import { apiErrorBodySchema } from "./schemas"
+import type { ZodType } from 'zod'
+import type { ApiError, ApiErrorBody } from '../types'
+import { apiErrorBodySchema } from './schemas'
 
 const REQUEST_TIMEOUT_MS = 10_000
 
 const UNKNOWN_ERROR_BODY: ApiErrorBody = {
-  code: "unknown_error",
-  message: "Unexpected response from the server",
+  code: 'unknown_error',
+  message: 'Unexpected response from the server',
 }
 
 const NETWORK_ERROR_BODY: ApiErrorBody = {
-  code: "network_error",
-  message: "Could not reach the server",
+  code: 'network_error',
+  message: 'Could not reach the server',
 }
 
 const INVALID_RESPONSE_BODY: ApiErrorBody = {
-  code: "invalid_response",
-  message: "Unexpected response from the server",
+  code: 'invalid_response',
+  message: 'Unexpected response from the server',
 }
 
 export const createApiError = (status: number, body: ApiErrorBody): ApiError =>
   Object.assign(new Error(body.message), {
-    name: "ApiError",
+    name: 'ApiError',
     status,
     code: body.code,
     fieldErrors: body.errors ?? {},
   })
 
 export const isApiError = (value: unknown): value is ApiError =>
-  value instanceof Error && value.name === "ApiError"
+  value instanceof Error && value.name === 'ApiError'
 
 export const request = async <T>(
   path: string,
@@ -37,7 +37,7 @@ export const request = async <T>(
 ): Promise<T> => {
   const headers = new Headers(init.headers)
   if (init.body !== undefined) {
-    headers.set("Content-Type", "application/json")
+    headers.set('Content-Type', 'application/json')
   }
   try {
     const response = await fetch(path, {
