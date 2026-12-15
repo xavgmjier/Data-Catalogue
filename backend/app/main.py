@@ -37,6 +37,3 @@ def create_app(settings: Settings | None = None, curator: Curator | None = None)
     app.include_router(datasets_router, prefix="/v1")
     configure_logging(app.state.settings.log_level)
     return app
-
-
-app = create_app()

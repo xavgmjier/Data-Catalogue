@@ -1,6 +1,6 @@
 import type { ZodType } from 'zod'
-import type { ApiError, ApiErrorBody } from '../types'
-import { apiErrorBodySchema } from './schemas'
+import type { ApiError } from '../types'
+import { apiErrorBodySchema, type ApiErrorBody } from './schemas'
 
 const REQUEST_TIMEOUT_MS = 10_000
 

@@ -43,8 +43,11 @@ The following commands must be entered in your terminal.
    ```bash
    docker compose up --build
    ```
-3. a.) Open the frontend  at `http://localhost:8080`.
-b.) The API can also be interacted with directly at `http://localhost:8000`.
+3. Interact with the services
+    ```bash
+    frontend - http://localhost:8080 # Navigate to this address in the browser
+    backend - http://localhost:8000 # The API can be interacted with directly via http
+    ```
 
 4. Tear down the environment
    ```bash
@@ -62,7 +65,7 @@ Use two terminals, one for each service.
    python -m venv .venv
    source .venv/bin/activate    # on Windows ONLY: .venv\Scripts\activate
    pip install -r requirements.txt # install the necessary python packages to run the project
-   uvicorn app.main:app # uvicorn should default to and serve on port:8000
+   uvicorn app.main:create_app --factory # uvicorn should default to and serve on port:8000
    ```
 2. Frontend
    ```bash
@@ -202,7 +205,7 @@ On the frontend, data flows one way, components call hooks, hooks call the API f
 
 Curation is a keyword mock, so it needs no network and gives the same result every time.
 
-- **Tags:** around 25 keyword rules cover finance and general business topics (trading, settlements, inventory, HR and so on). Up to 3 topic tags are used. A `PII` tag is added if the text mentions personal data such as customers, emails or salaries, and a frequency tag (`hourly`, `daily`, `weekly`, `monthly` or `quarterly`) is added if one is mentioned. That makes 5 tags at most. If fewer than 2 topic tags match, words from the name are used instead.
+- **Tags:** around 25 keyword rules cover finance and general business topics (trading, settlements, inventory, HR and so on). Up to 3 topic tags are used. A `PII` tag is added if the text mentions personal data such as customers, emails or salaries, and a frequency tag (`hourly`, `daily`, `weekly`, `monthly` or `quarterly`) is added if one is mentioned. That makes 5 tags at most. If fewer than 2 topic tags match, words from the name are added to make up the difference.
 - **Summary:** one sentence is rebuilt from the description, such as "A daily export of confirmed trades covering instrument type, counterparty...". If the description doesn't fit that pattern, the first sentence is used instead. Summaries are cut at 160 characters.
 
 ### Edge Cases & Considerations
@@ -217,7 +220,7 @@ During the development phases, several edge cases were identified and handled. T
 
 The keyword curation has some known limits:
 
-- Tags come from keywords, so a common word can add a tag the dataset doesn't deserve. "Notes in order of priority for the support team" gets tagged `sales` and `support`, because "order" is one of the sales keywords.
+- Tags come from keywords, so a common word can add a tag the dataset doesn't deserve. A dataset called "Security Logs" described as "Daily log of security events across the network." gets tagged `securities` (as well as `telemetry` and `daily`), because "security" is one of the securities keywords.
 - Abbreviations such as "etc." are not treated as the end of a sentence, so a description that uses one can end up with a longer summary.
 - Summaries are split on words like "with" and "including", so a description that uses them in an ordinary way can give an awkward sentence.
 
@@ -225,9 +228,10 @@ The keyword curation has some known limits:
 
 ```bash
 cd backend
-pytest -q                 # run the full test suite
-ruff check .              # lint
-ruff format --check .     # check formatting
+pip install -r requirements-dev.txt   # adds the test and lint tools
+pytest -q                             # run the full test suite
+ruff check .                          # lint
+ruff format --check .                 # check formatting
 ```
 
 ```bash

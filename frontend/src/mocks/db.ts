@@ -1,7 +1,7 @@
 // The mock database behind the MSW handlers: a small stand-in for the backend,
 // not a copy of it. New records go to the front; ids count up and are never reused.
 
-import type { Dataset, DeletedDataset } from '../types'
+import type { Dataset, DeletedDataset } from '../api/schemas'
 
 // Curation is the backend's job, so the mock returns fixed values.
 const FIXED_TAGS = ['trading', 'finance', 'settlements', 'daily']

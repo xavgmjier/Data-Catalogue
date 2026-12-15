@@ -1,7 +1,7 @@
 import { ActionIcon, Badge, Button, Group, Paper, Popover, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useDeleteDataset } from '../hooks/useDeleteDataset'
-import type { Dataset } from '../types'
+import type { Dataset } from '../api/schemas'
 
 interface DatasetRowProps {
   record: Dataset

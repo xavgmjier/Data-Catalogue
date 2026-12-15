@@ -55,16 +55,23 @@ export const DatasetList = ({ params, page, onPageChange, onTagClick }: DatasetL
     return null
   }
 
-  if (response.data.length === 0) {
+  const total = response.meta.pagination.total
+
+  if (total === 0) {
     return (
       <Text c="dimmed">
         {params.tag ? `No datasets with the tag "${params.tag}".` : 'No datasets yet.'}
       </Text>
     )
   }
+  // An empty page of a non-empty list is a page that just disappeared;
+  // the effect above moves back to the last page.
+  if (response.data.length === 0) {
+    return null
+  }
 
-  const total = response.meta.pagination.total
   const totalPages = getTotalPages(total)
+
   return (
     <Stack gap="md" style={datasets.isPlaceholderData ? { opacity: 0.6 } : undefined}>
       <Text size="sm" c="dimmed">

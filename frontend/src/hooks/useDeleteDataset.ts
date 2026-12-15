@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { deleteDataset } from '../api/datasets'
 import { isApiError } from '../api/http'
-import type { Dataset } from '../types'
+import type { Dataset } from '../api/schemas'
 import { notifyAlreadyRemoved, notifyDatasetDeleted, notifyError } from '../utils/notify'
 import { datasetKeys } from '../utils/queryKeys'
 

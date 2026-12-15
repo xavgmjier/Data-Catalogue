@@ -1,16 +1,5 @@
-// The shapes of the dataset API, mirroring its snake_case field names exactly.
-// The body types live in the schemas and are re-exported here so existing
-// imports keep working; ListParams and ApiError stay local.
-
-import type {
-  ApiErrorBody,
-  Dataset,
-  DatasetInput,
-  DeletedDataset,
-  ListResponse,
-} from '../api/schemas'
-
-export type { ApiErrorBody, Dataset, DatasetInput, DeletedDataset, ListResponse }
+// The types that are not API bodies: the list query parameters and the error
+// thrown by the HTTP layer. The body types live in the schemas.
 
 export interface ListParams {
   tag?: string | null

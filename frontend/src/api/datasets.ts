@@ -1,6 +1,14 @@
-import type { Dataset, DatasetInput, DeletedDataset, ListParams, ListResponse } from '../types'
+import type { ListParams } from '../types'
 import { request } from './http'
-import { createResponseSchema, deleteResponseSchema, listResponseSchema } from './schemas'
+import {
+  createResponseSchema,
+  deleteResponseSchema,
+  listResponseSchema,
+  type Dataset,
+  type DatasetInput,
+  type DeletedDataset,
+  type ListResponse,
+} from './schemas'
 
 export const listDatasets = async (params: ListParams): Promise<ListResponse> => {
   const searchParams = new URLSearchParams()

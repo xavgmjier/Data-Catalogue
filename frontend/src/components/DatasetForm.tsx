@@ -1,11 +1,11 @@
 import { Alert, Button, Paper, Stack, TextInput, Textarea } from '@mantine/core'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { datasetInputSchema, type DatasetInput } from '../api/schemas'
+import type { DatasetInput } from '../api/schemas'
 import { isApiError } from '../api/http'
 import { useCreateDataset } from '../hooks/useCreateDataset'
 import { notifyError } from '../utils/notify'
-import { validateDatasetInput, type FieldErrors } from '../utils/validation'
+import { parseDatasetInput, validateDatasetInput, type FieldErrors } from '../utils/validation'
 
 const EMPTY_FORM: DatasetInput = { name: '', owner: '', description: '' }
 
@@ -68,18 +68,18 @@ export const DatasetForm = ({ onCreated }: DatasetFormProps) => {
 
   const submitDataset = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const fieldErrors = validateDatasetInput(form)
-    setErrors(fieldErrors)
-    if (Object.keys(fieldErrors).length > 0) {
+    // The form is validated once on submit; the parsed result is the trimmed
+    // input, so the raw form state is never sent.
+    const result = parseDatasetInput(form)
+    if (!result.success) {
+      setErrors(result.errors)
       return
     }
+    setErrors({})
     setFormError(null)
     try {
-      // The parsed result is the trimmed input; the raw form state is never sent.
-      const input = datasetInputSchema.parse(form)
-      await createDataset.mutateAsync(input)
+      await createDataset.mutateAsync(result.data)
       setForm(EMPTY_FORM)
-      setErrors({})
       onCreated()
     } catch (error) {
       handleCreateError(error)

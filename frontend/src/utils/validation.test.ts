@@ -1,4 +1,4 @@
-import { validateDatasetInput } from './validation'
+import { parseDatasetInput, validateDatasetInput } from './validation'
 
 describe('validateDatasetInput', () => {
   it('requires every field after trimming', () => {
@@ -30,6 +30,21 @@ describe('validateDatasetInput', () => {
       name: 'Name must be at most 100 characters',
       owner: 'Owner must be at most 100 characters',
       description: 'Description must be at most 1000 characters',
+    })
+  })
+})
+
+describe('parseDatasetInput', () => {
+  it('returns the trimmed values when the input is valid', () => {
+    expect(
+      parseDatasetInput({
+        name: '  Trade Confirmations  ',
+        owner: ' Middle Office ',
+        description: '  Daily export.  ',
+      }),
+    ).toEqual({
+      success: true,
+      data: { name: 'Trade Confirmations', owner: 'Middle Office', description: 'Daily export.' },
     })
   })
 })
